@@ -1,13 +1,31 @@
-use log::Level;
+use log::{warn, Level};
 
 use crate::window::MessageType;
 use crate::{Connection, TypeProvider, Server};
 use super::jsonrpc::{RpcConnection, Callback, RpcError, MessageID, RpcResolver};
 
-pub(crate) struct Endpoint<T: TypeProvider, O: Clone + Default> {
+pub(crate) trait EndpointOptions: Clone + Default {
+    const METHOD: &'static str;
+    const IMPLICIT: bool = false;
+
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>>;
+
+    fn initial_options<T: TypeProvider>() -> Self {
+        Self::default()
+    }
+}
+
+pub(crate) struct Endpoint<T: TypeProvider, O: EndpointOptions> {
     callback: Callback<Server<T>>,
     options: O,
-    static_registration: bool
+    registration: Registration
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Registration {
+    Implicit,
+    Unregistered,
+    Static
 }
 
 impl<T: TypeProvider> RpcResolver for Server<T> {
@@ -55,36 +73,44 @@ impl<T: TypeProvider> RpcConnection for Connection<T> {
     }
 }
 
-impl<T: TypeProvider, O: Clone + Default> Endpoint<T, O> {
-    pub(crate) fn new(callback: Callback<Server<T>>,) -> Self {
+impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
+    pub(crate) fn new() -> Self {
         Endpoint {
-            callback,
-            options: O::default(),
-            #[cfg(feature = "dynamic-callbacks")]
-            static_registration: true,
-            #[cfg(not(feature = "dynamic-callbacks"))]
-            static_registration: false
+            callback: O::default_callback(),
+            options: O::initial_options::<T>(),
+            registration: match O::IMPLICIT {
+                true => Registration::Implicit,
+                false => Registration::Unregistered
+            }
         }
     }
 
-    pub(super) fn static_registration(&self) -> bool {
-        self.static_registration
+    pub(super) fn registered(&self) -> bool {
+        self.registration != Registration::Unregistered
+    }
+
+    pub(super) fn registered_options(&self) -> Option<O> {
+        self.registered().then(|| self.options.clone())
     }
 
     pub(crate) fn options_mut(&mut self) -> &mut O {
         &mut self.options
     }
 
-    pub(crate) fn set_callback(&mut self, callback: Callback<Server<T>>) {
-        self.static_registration = true;
-        self.callback = callback;
+    pub(crate) fn set_callback(&mut self, connection: &mut Connection<T>, callback: Option<Callback<Server<T>>>) {
+        match (self.registration, &callback) {
+            (Registration::Implicit, _) => (),
+            (_, Some(_)) if !connection.initialized => self.registration = Registration::Static,
+            (_, None) if !connection.initialized => self.registration = Registration::Unregistered,
+            (Registration::Unregistered, Some(_)) => warn!("{} can't be registered after initialization", O::METHOD),
+            (Registration::Static, None) => warn!("{} can't be unregistered after initialization", O::METHOD),
+            (Registration::Unregistered, None) | (Registration::Static, Some(_)) => ()
+        }
+
+        self.callback = callback.unwrap_or_else(O::default_callback);
     }
 
     pub(crate) fn callback(&self) -> Callback<Server<T>> {
         self.callback.clone()
-    }
-
-    pub(crate) fn options(&self) -> O {
-        self.options.clone()
     }
 }

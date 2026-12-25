@@ -5,7 +5,7 @@
 //! gives the server a chance to modify the document before it is saved.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Deserialize;
 use super::will_save::TextDocumentSaveReason;
@@ -21,12 +21,11 @@ struct WillSaveWaitUntilTextDocumentParams {
     reason: TextDocumentSaveReason
 }
 
-impl WillSaveWaitUntilOptions {
+impl EndpointOptions for WillSaveWaitUntilOptions {
+    const METHOD: &'static str = "textDocument/willSaveWaitUntil";
 
-    pub(crate) const METHOD: &'static str = "textDocument/willSaveWaitUntil";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, WillSaveWaitUntilOptions> {
-        Endpoint::new(Callback::request(|_, _: WillSaveWaitUntilTextDocumentParams| Vec::<TextEdit>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: WillSaveWaitUntilTextDocumentParams| Vec::<TextEdit>::new())
     }
 }
 
@@ -41,9 +40,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentSaveReason`] that specifies why the document is saved.
     ///     * `return` - A list of edits to apply to the document.
 
-    pub fn on_will_save_wait_until(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, TextDocumentSaveReason) -> Vec<TextEdit>) {
-        self.text_document.will_save_wait_until.set_callback(Callback::request(move |server, params: WillSaveWaitUntilTextDocumentParams| {
+    pub fn on_will_save_wait_until(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, TextDocumentSaveReason) -> Vec<TextEdit>>) {
+        self.text_document.will_save_wait_until.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: WillSaveWaitUntilTextDocumentParams| {
             callback(server, params.text_document, params.reason)
-        }))
+        })))
     }
 }

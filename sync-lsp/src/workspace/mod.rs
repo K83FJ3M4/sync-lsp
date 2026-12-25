@@ -3,7 +3,7 @@
 //! A workspace is a collection of files that belong to a certain project.
 //! The language server protocol usually operates on a workspace level.
 
-use crate::{connection::{Callback, Endpoint}, Server, TypeProvider};
+use crate::{connection::{Callback, Endpoint, EndpointOptions}, Server, TypeProvider};
 use self::{did_change_configuration::DidChangeConfigurationOptions, did_change_watched_files::DidChangeWatchedFilesOptions, symbol::SymbolOptions, execute_command::ExecuteCommandOptions, apply_edit::ApplyEdit};
 
 pub mod did_change_configuration;
@@ -38,10 +38,10 @@ impl<T: TypeProvider> WorkspaceService<T> {
 impl<T: TypeProvider> Default for WorkspaceService<T> {
     fn default() -> Self {
         WorkspaceService {
-            did_change_configuration: DidChangeConfigurationOptions::endpoint(),
-            did_change_watched_files: DidChangeWatchedFilesOptions::endpoint(),
-            symbol: SymbolOptions::endpoint(),
-            execute_command: ExecuteCommandOptions::endpoint(),
+            did_change_configuration: Endpoint::new(),
+            did_change_watched_files: Endpoint::new(),
+            symbol: Endpoint::new(),
+            execute_command: Endpoint::new(),
             apply_edit: ApplyEdit::default(),           
         }
     }

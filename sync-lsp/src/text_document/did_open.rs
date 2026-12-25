@@ -4,7 +4,7 @@
 //! Whenever a document is opened, [`Server::on_open`] is invoked.
 
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use super::DocumentUri;
 
@@ -31,12 +31,11 @@ struct DidOpenParams {
     text_document: TextDocumentItem,
 }
 
-impl DidOpenOptions {
+impl EndpointOptions for DidOpenOptions {
+    const METHOD: &'static str = "textDocument/didOpen";
 
-    pub(crate) const METHOD: &'static str = "textDocument/didOpen";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidOpenOptions> {
-        Endpoint::new(Callback::notification(|_, _: DidOpenParams| ()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidOpenParams| ())
     }
 }
 
@@ -50,9 +49,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentItem`] of the document that has been opened.
     ///
 
-    pub fn on_open(&mut self, callback: fn(&mut Server<T>, TextDocumentItem)) {
-        self.text_document.did_open.set_callback(Callback::notification(move |server, params: DidOpenParams| {
+    pub fn on_open(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentItem)>) {
+        self.text_document.did_open.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidOpenParams| {
             callback(server, params.text_document)
-        }))
+        })))
     }
 }

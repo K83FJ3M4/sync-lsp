@@ -5,7 +5,7 @@
 //! of a specific range in a document.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::formatting::FormattingOptions;
 use super::{TextDocumentIdentifer, TextEdit, Range};
@@ -22,12 +22,11 @@ struct DocumentRangeFormattingParams {
     options: FormattingOptions
 }
 
-impl RangeFormattingOptions {
+impl EndpointOptions for RangeFormattingOptions {
+    const METHOD: &'static str = "textDocument/rangeFormatting";
 
-    pub(crate) const METHOD: &'static str = "textDocument/rangeFormatting";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, RangeFormattingOptions> {
-        Endpoint::new(Callback::request(|_, _: DocumentRangeFormattingParams| Vec::<TextEdit>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: DocumentRangeFormattingParams| Vec::<TextEdit>::new())
     }
 }
 
@@ -44,9 +43,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * `options` - The [`FormattingOptions`] that specify how the document should be formatted.
     ///     * `return` - A list of edits to apply to the document.
 
-    pub fn on_range_formatting(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Range, FormattingOptions) -> Vec<TextEdit>) {
-        self.text_document.range_formatting.set_callback(Callback::request(move |server, params: DocumentRangeFormattingParams | {
+    pub fn on_range_formatting(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Range, FormattingOptions) -> Vec<TextEdit>>) {
+        self.text_document.range_formatting.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: DocumentRangeFormattingParams | {
             callback(server, params.text_document, params.range, params.options)
-        }))
+        })))
     }
 }

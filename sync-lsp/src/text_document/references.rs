@@ -5,7 +5,7 @@
 //! be used to implement "Find all references" functionality.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, Position, Location};
 use serde::Deserialize;
@@ -29,12 +29,11 @@ pub struct ReferenceContext {
     pub include_declaration: bool
 }
 
-impl ReferenceOptions {
+impl EndpointOptions for ReferenceOptions {
+    const METHOD: &'static str = "textDocument/references";
 
-    pub(crate) const METHOD: &'static str = "textDocument/references";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, ReferenceOptions> {
-        Endpoint::new(Callback::request(|_, _: ReferenceParams| Vec::<Location>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: ReferenceParams| Vec::<Location>::new())
     }
 }
 
@@ -50,9 +49,9 @@ impl<T: TypeProvider> Server<T> {
     ///    * The [`ReferenceContext`] that specifies which references should be returned.
     ///    * `return` - A list of locations that reference the symbol at the given position.
 
-    pub fn on_references(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position, context: ReferenceContext) -> Vec<Location>) {
-        self.text_document.references.set_callback(Callback::request(move |server, params: ReferenceParams| {
+    pub fn on_references(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position, context: ReferenceContext) -> Vec<Location>>) {
+        self.text_document.references.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: ReferenceParams| {
             callback(server, params.text_document, params.position, params.context)
-        }))
+        })))
     }
 }

@@ -49,8 +49,8 @@ fn main() {
     let mut server = Server::new(MyServerState, transport);
 
     // Listeners for events can be set via server.on_* methods
-    server.on_open(MyServerState::on_open);
-    server.on_show_message_response(MyServerState::on_show_message_response);
+    server.on_open(Some(MyServerState::on_open));
+    server.on_show_message_response(Some(MyServerState::on_show_message_response));
     // Block the current thread and listen for messages
     server.serve().unwrap();
 }
@@ -87,4 +87,3 @@ impl MyServerState {
 | Flag | Description |
 |------|-------------|
 | `mio` | The [mio](https://github.com/tokio-rs/mio) crate will be used to poll for messages and therefore enable request cancellation support. Without this flag the `Connection::cancelled` method is still available, but will always return false. |
-| `dynamic-callbacks` | If this feature is disabled, there should be no calls to `Server::on_*` after `Server::server` is called, and the server's performance may improve. Note that this is mainly a performance feature and does not equate to the client's ability to register capabilities dynamically via the lsp. |

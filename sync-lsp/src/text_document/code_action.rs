@@ -8,7 +8,7 @@
 
 use crate::TypeProvider;
 use crate::workspace::execute_command::CommandContainer;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Deserialize;
 use super::publish_diagnostics::Diagnostic;
@@ -32,12 +32,11 @@ pub struct CodeActionContext {
     pub diagnostics: Vec<Diagnostic>
 }
 
-impl CodeActionOptions {
+impl EndpointOptions for CodeActionOptions {
+    const METHOD: &'static str = "textDocument/codeAction";
 
-    pub(crate) const METHOD: &'static str = "textDocument/codeAction";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, CodeActionOptions> {
-        Endpoint::new(Callback::request(|_, _: CodeActionParams| Vec::<()>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: CodeActionParams| Vec::<()>::new())
     }
 }
 
@@ -53,11 +52,11 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`CodeActionContext`] for which code actions are requested.
     ///     * `return` - A list of commands to execute.
 
-    pub fn on_code_action(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Range, CodeActionContext) -> Vec<T::Command>) {
-        self.text_document.code_action.set_callback(Callback::request(move |server, params: CodeActionParams| {
+    pub fn on_code_action(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Range, CodeActionContext) -> Vec<T::Command>>) {
+        self.text_document.code_action.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: CodeActionParams| {
             callback(server, params.text_document, params.range, params.context).into_iter()
                 .map(|command| CommandContainer(command))
                 .collect::<Vec<_>>()
-        }))
+        })))
     }
 }

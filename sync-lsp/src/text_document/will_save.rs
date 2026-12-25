@@ -5,7 +5,7 @@
 //! to notify the server.
 
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use serde_repr::Deserialize_repr;
 use super::TextDocumentIdentifer;
@@ -29,12 +29,11 @@ struct WillSaveTextDocumentParams {
     reason: TextDocumentSaveReason
 }
 
-impl WillSaveOptions {
+impl EndpointOptions for WillSaveOptions {
+    const METHOD: &'static str = "textDocument/willSave";
 
-    pub(crate) const METHOD: &'static str = "textDocument/willSave";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, WillSaveOptions> {
-        Endpoint::new(Callback::notification(|_, _: WillSaveTextDocumentParams| ()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: WillSaveTextDocumentParams| ())
     }
 }
 
@@ -48,9 +47,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentIdentifer`] of the target document.
     ///     * The [`TextDocumentSaveReason`] that specifies why the document is saved. 
     
-    pub fn on_will_save(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, TextDocumentSaveReason)) {
-        self.text_document.will_save.set_callback(Callback::notification(move |server, params: WillSaveTextDocumentParams| {
+    pub fn on_will_save(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, TextDocumentSaveReason)>) {
+        self.text_document.will_save.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: WillSaveTextDocumentParams| {
             callback(server, params.text_document, params.reason)
-        }))
+        })))
     }
 }

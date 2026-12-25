@@ -38,7 +38,7 @@
 //!    let mut server = Server::new(MyServerState, transport);
 //!
 //!    // One example for a way to send commands to the client is the code lens request.
-//!    server.on_code_lens(|_, _| {
+//!    server.on_code_lens(Some(|_, _| {
 //!        vec![
 //!            CodeLens {
 //!                // For this example, we just return a code lens at the beginning of the document.
@@ -52,19 +52,19 @@
 //!                data: UnitType
 //!            }
 //!        ]
-//!    });
+//!    }));
 //!
-//!    server.on_execute_command(|_, command| {
+//!    server.on_execute_command(Some(|_, command| {
 //!        // Instead of executing the command here, we just log it.
 //!        info!("Received command: {:?}", command);
-//!    });
+//!    }));
 //!
 //!    server.serve().unwrap();
 //!}
 //! ```
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::{Serialize, Serializer, Deserializer, Deserialize};
 pub use sync_lsp_derive::Command;
@@ -95,14 +95,17 @@ pub trait Command: Clone {
     fn deserialize<'de, T: Deserializer<'de>>(deserializer: T) -> Result<Self, T::Error> where Self: Sized;
 }
 
-impl ExecuteCommandOptions {
+impl EndpointOptions for ExecuteCommandOptions {
+    const METHOD: &'static str = "workspace/executeCommand";
 
-    pub(crate) const METHOD: &'static str = "workspace/executeCommand";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, ExecuteCommandOptions> {
-        let mut endpoint = Endpoint::<T, ExecuteCommandOptions>::new(Callback::request(|_, _: CommandContainer<T::Command>| ()));
-        endpoint.options_mut().commands = T::Command::commands();
-        endpoint
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: CommandContainer<T::Command>| ())
+    }
+
+    fn initial_options<T: TypeProvider>() -> Self {
+        ExecuteCommandOptions {
+            commands: T::Command::commands()
+        }
     }
 }
 
@@ -115,10 +118,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * The `Command` to be executed.
     
-    pub fn on_execute_command<R: 'static + Serialize>(&mut self, callback: fn(&mut Server<T>, T::Command) -> R) {
-        self.workspace.execute_command.set_callback(Callback::request(move |server, params: CommandContainer<T::Command>| {
+    pub fn on_execute_command<R: 'static + Serialize>(&mut self, callback: Option<fn(&mut Server<T>, T::Command) -> R>) {
+        self.workspace.execute_command.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: CommandContainer<T::Command>| {
             callback(server, params.0)
-        }))
+        })))
     }
 }
 

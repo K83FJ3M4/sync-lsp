@@ -5,19 +5,18 @@
 //! of a symbol at a given cursor position.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Location, Position};
 
 #[derive(Default, Clone)]
 pub(crate) struct DefinitionOptions;
 
-impl DefinitionOptions {
+impl EndpointOptions for DefinitionOptions {
+    const METHOD: &'static str = "textDocument/definition";
 
-    pub(crate) const METHOD: &'static str = "textDocument/definition";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DefinitionOptions> {
-        Endpoint::new(Callback::request(|_, _: TextDocumentPositionParams| Vec::<Location>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: TextDocumentPositionParams| Vec::<Location>::new())
     }
 }
 
@@ -32,9 +31,9 @@ impl<T: TypeProvider> Server<T> {
     ///    * The [`Position`] at which a definition is requested.
     ///     * `return` - A list of [`Location`]s to display.
 
-    pub fn on_definition(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Vec<Location>) {
-        self.text_document.definition.set_callback(Callback::request(move |server, params: TextDocumentPositionParams | {
+    pub fn on_definition(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Vec<Location>>) {
+        self.text_document.definition.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams | {
             callback(server, params.text_document, params.position)
-        }))
+        })))
     }
 }

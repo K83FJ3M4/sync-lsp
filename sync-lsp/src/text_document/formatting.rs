@@ -5,7 +5,7 @@
 //! provide this functionality to the client. It can be triggered either manually or automatically.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, TextEdit};
 use serde::Deserialize;
@@ -33,12 +33,11 @@ pub struct FormattingOptions<T = ()> {
     pub properties: T
 }
 
-impl DocumentFormattingOptions {
+impl EndpointOptions for DocumentFormattingOptions {
+    const METHOD: &'static str = "textDocument/formatting";
 
-    pub(crate) const METHOD: &'static str = "textDocument/formatting";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentFormattingOptions> {
-        Endpoint::new(Callback::request(|_, _: DocumentFormattingParams| Vec::<TextEdit>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: DocumentFormattingParams| Vec::<TextEdit>::new())
     }
 }
 
@@ -53,9 +52,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * `options` - The [`FormattingOptions`] that specify how the document should be formatted.
     ///     * `return` - A list of edits to apply to the document.
 
-    pub fn on_formatting(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, FormattingOptions) -> Vec<TextEdit>) {
-        self.text_document.formatting.set_callback(Callback::request(move |server, params: DocumentFormattingParams | {
+    pub fn on_formatting(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, FormattingOptions) -> Vec<TextEdit>>) {
+        self.text_document.formatting.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: DocumentFormattingParams | {
             callback(server, params.text_document, params.options)
-        }))
+        })))
     }
 }

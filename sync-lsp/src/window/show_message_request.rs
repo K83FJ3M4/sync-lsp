@@ -79,13 +79,13 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * A tag of type [`TypeProvider::ShowMessageRequestData`] that was passed to the request.
     
-    pub fn on_show_message_response(&mut self, callback: fn(&mut Server<T>, MessageActionItem<T::ShowMessageRequestData>)) {
-        self.window.show_message_request.callback = Callback::response(move |connection, mut tag: HashMap<String, T::ShowMessageRequestData>, params: Option<MessageActionItem<T::ShowMessageRequestData>>| {
+    pub fn on_show_message_response(&mut self, callback: Option<fn(&mut Server<T>, MessageActionItem<T::ShowMessageRequestData>)>) {
+        self.window.show_message_request.callback = callback.map(|callback| Callback::response(move |connection, mut tag: HashMap<String, T::ShowMessageRequestData>, params: Option<MessageActionItem<T::ShowMessageRequestData>>| {
             if let Some(mut action) = params {
                 action.data = tag.remove(action.title.as_str()).unwrap_or_default();
                 callback(connection, action)
             }
-        })
+        })).unwrap_or(ShowMessageRequest::default().callback)
     }
 }
 

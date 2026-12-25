@@ -6,7 +6,7 @@ use jsonrpc::RpcError;
 pub use jsonrpc::ErrorCode;
 pub use transport::Transport;
 pub(crate) use jsonrpc::{Callback, EmptyParams, RpcConnection, CancelParams};
-pub(crate) use rpc::Endpoint;
+pub(crate) use rpc::{Endpoint, EndpointOptions};
 
 use crate::TypeProvider;
 use crate::lifecycle::LifecycleService;
@@ -42,7 +42,10 @@ mod lifecycle;
 ///     let mut server = Server::new(MyServerState, transport);
 /// 
 ///    //Callbacks can be registered here via the `server.on_*` methods.
-///    //Note that callbacks may also be registered after the server has been started.
+///    //Only features with a callback are announced to the client.
+///    //Passing `None` removes a callback.
+///    //Callbacks can still be replaced after the server has been started,
+///    //but features can't be added or removed anymore.
 /// 
 ///     server.serve().unwrap();
 /// }
@@ -80,10 +83,10 @@ pub struct Server<T: TypeProvider> {
 /// fn main() {
 ///     let transport = Transport::stdio();
 ///     let mut server = Server::new(MyServerState, transport);
-///     server.on_open(|server, _| {
+///     server.on_open(Some(|server, _| {
 ///         #[allow(unused)]
 ///         let (connection, state) = server.split();
-///     });
+///     }));
 ///     server.serve().unwrap();
 /// }
 /// ```
@@ -91,6 +94,7 @@ pub struct Connection<T: TypeProvider> {
     transport: Transport,
     error: Option<RpcError>,
     current_request: Option<MessageID>,
+    initialized: bool,
     exited: bool,
     marker: PhantomData<T>
 }
@@ -150,6 +154,7 @@ impl<T: TypeProvider> Connection<T> {
             transport,
             error: None,
             current_request: None,
+            initialized: false,
             exited: false,
             marker: PhantomData
         }
@@ -195,7 +200,7 @@ impl<T: TypeProvider> Connection<T> {
     ///     let transport = Transport::stdio();
     ///     let mut server = Server::new(MyServerState, transport);
     ///     
-    ///     server.on_completion(|server, _, _| {
+    ///     server.on_completion(Some(|server, _, _| {
     ///         let result = Vec::new();
     /// 
     ///         while !server.connection.cancelled() {
@@ -206,7 +211,7 @@ impl<T: TypeProvider> Connection<T> {
     ///             is_incomplete: false,
     ///             items: result
     ///         }
-    ///     });
+    ///     }));
     /// 
     ///     server.serve().unwrap();
     /// }

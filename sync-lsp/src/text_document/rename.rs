@@ -6,7 +6,7 @@
 
 use crate::TypeProvider;
 use crate::workspace::apply_edit::WorkspaceEdit;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, Position};
 use serde::Deserialize;
@@ -22,11 +22,11 @@ struct RenameParams {
     new_name: String
 }
 
-impl RenameOptions {
-    pub(crate) const METHOD: &'static str = "textDocument/rename";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, RenameOptions> {
-        Endpoint::new(Callback::request(|_, _: RenameParams| WorkspaceEdit::default()))
+impl EndpointOptions for RenameOptions {
+    const METHOD: &'static str = "textDocument/rename";
+
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: RenameParams| WorkspaceEdit::default())
     }
 }
 
@@ -42,9 +42,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The new name of the symbol.
     ///     * `return` - A [`WorkspaceEdit`] that contains the changes to apply to the workspace.
 
-    pub fn on_rename(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position, String) -> WorkspaceEdit) {
-        self.text_document.rename.set_callback(Callback::request(move |server, params: RenameParams | {
+    pub fn on_rename(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position, String) -> WorkspaceEdit>) {
+        self.text_document.rename.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: RenameParams | {
             callback(server, params.text_document, params.position, params.new_name)
-        }))
+        })))
     }
 }

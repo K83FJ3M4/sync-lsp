@@ -30,8 +30,8 @@ fn main() {
     let mut server = Server::new(MyServerState, transport);
 
     // Listeners for events can be set via server.on_* methods
-    server.on_open(MyServerState::on_open);
-    server.on_show_message_response(MyServerState::on_show_message_response);
+    server.on_open(Some(MyServerState::on_open));
+    server.on_show_message_response(Some(MyServerState::on_show_message_response));
     // Block the current thread and listen for messages
     server.serve().unwrap();
 }

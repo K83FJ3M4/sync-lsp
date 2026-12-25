@@ -6,7 +6,7 @@
 
 use crate::TypeProvider;
 use crate::workspace::symbol::SymbolInformation;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::TextDocumentIdentifer;
 use serde::Deserialize;
@@ -20,12 +20,11 @@ struct DocumentSymbolParams {
     text_document: TextDocumentIdentifer,
 }
 
-impl DocumentSymbolOptions {
+impl EndpointOptions for DocumentSymbolOptions {
+    const METHOD: &'static str = "textDocument/documentSymbol";
 
-    pub(crate) const METHOD: &'static str = "textDocument/documentSymbol";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentSymbolOptions> {
-        Endpoint::new(Callback::request(|_, _: DocumentSymbolParams| Vec::<SymbolInformation>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: DocumentSymbolParams| Vec::<SymbolInformation>::new())
     }
 }
 
@@ -39,9 +38,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentIdentifer`] of the target document.
     ///     * `return` - A list of symbols to display.
 
-    pub fn on_document_symbol(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer) -> Vec<SymbolInformation>) {
-        self.text_document.document_symbol.set_callback(Callback::request(move |server, params: DocumentSymbolParams| {
+    pub fn on_document_symbol(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer) -> Vec<SymbolInformation>>) {
+        self.text_document.document_symbol.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: DocumentSymbolParams| {
             callback(server, params.text_document)
-        }))
+        })))
     }
 }

@@ -8,7 +8,7 @@
 
 use crate::TypeProvider;
 use crate::text_document::Location;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::{Deserialize, Serialize};
 use serde_repr::Serialize_repr;
@@ -63,12 +63,11 @@ pub enum SymbolKind {
     Array = 18,
 }
 
-impl SymbolOptions {
+impl EndpointOptions for SymbolOptions {
+    const METHOD: &'static str = "workspace/symbol";
 
-    pub(crate) const METHOD: &'static str = "workspace/symbol";
-
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, SymbolOptions> {
-        Endpoint::new(Callback::request(|_, _: WorkspaceSymbolParams| Vec::<SymbolInformation>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: WorkspaceSymbolParams| Vec::<SymbolInformation>::new())
     }
 }
 
@@ -81,9 +80,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * A possibly empty query string that is used to filter the symbols.
     
-    pub fn on_symbol(&mut self, callback: fn(&mut Server<T>, String) -> Vec<SymbolInformation>) {
-        self.workspace.symbol.set_callback(Callback::request(move |server, params: WorkspaceSymbolParams| {
+    pub fn on_symbol(&mut self, callback: Option<fn(&mut Server<T>, String) -> Vec<SymbolInformation>>) {
+        self.workspace.symbol.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: WorkspaceSymbolParams| {
             callback(server, params.query)
-        }))
+        })))
     }
 }

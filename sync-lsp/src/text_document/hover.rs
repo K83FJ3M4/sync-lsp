@@ -5,7 +5,7 @@
 //! by the client.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Serialize;
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Range, Position};
@@ -36,12 +36,11 @@ pub enum MarkedString {
     }
 }
 
-impl HoverOptions {
+impl EndpointOptions for HoverOptions {
+    const METHOD: &'static str = "textDocument/hover";
 
-    pub(crate) const METHOD: &'static str = "textDocument/hover";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, HoverOptions> {
-        Endpoint::new(Callback::request(|_, _: TextDocumentPositionParams| Hover::default()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: TextDocumentPositionParams| Hover::default())
     }
 }
 
@@ -56,9 +55,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`Position`] of the cursor.
     ///     * `return` - The hover information to display.
 
-    pub fn on_hover(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Hover) {
-        self.text_document.hover.set_callback(Callback::request(move |server, params: TextDocumentPositionParams| {
+    pub fn on_hover(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Hover>) {
+        self.text_document.hover.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams| {
             callback(server, params.text_document, params.position)
-        }))
+        })))
     }
 }

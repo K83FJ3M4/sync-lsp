@@ -6,7 +6,7 @@
 //! [`Server::set_signature_help_trigger_characters`].
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Serialize;
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Position};
@@ -49,12 +49,11 @@ pub struct ParameterInformation {
     pub documentation: Option<String>
 }
 
-impl SignatureHelpOptions {
+impl EndpointOptions for SignatureHelpOptions {
+    const METHOD: &'static str = "textDocument/signatureHelp";
 
-    pub(crate) const METHOD: &'static str = "textDocument/signatureHelp";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, SignatureHelpOptions> {
-        Endpoint::new(Callback::request(|_, _: TextDocumentPositionParams| SignatureHelp::default()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: TextDocumentPositionParams| SignatureHelp::default())
     }
 }
 
@@ -69,10 +68,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`Position`] of the cursor.
     ///     * `return` - The signature help to display.
 
-    pub fn on_signature_help(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position) -> SignatureHelp) {
-        self.text_document.signature_help.set_callback(Callback::request(move |server, params: TextDocumentPositionParams| {
+    pub fn on_signature_help(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> SignatureHelp>) {
+        self.text_document.signature_help.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams| {
             callback(server, params.text_document, params.position)
-        }))
+        })))
     }
 
     /// Sets the characters that trigger [signature help](self).

@@ -11,15 +11,15 @@
 
 use crate::workspace::execute_command::{serialize_opt_command, deserialize_opt_command};
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::{Serialize, Deserialize};
 use serde_repr::{Serialize_repr, Deserialize_repr};
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Position, TextEdit};
 
-#[derive(Serialize, Clone, Debug)]
+#[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CompletionOptions {
-    resolve_provider: bool,
+    pub(crate) resolve_provider: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     trigger_characters: Vec<String>
 }
@@ -145,19 +145,19 @@ pub struct CompletionItem<T: TypeProvider> {
     pub data: T::CompletionData
 }
 
-impl CompletionOptions {
-    pub(crate) const METHOD: &'static str = "textDocument/completion";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, CompletionOptions> {
-        Endpoint::new(Callback::request(|_, _: TextDocumentPositionParams| CompletionList::<T>::default()))
+impl EndpointOptions for CompletionOptions {
+    const METHOD: &'static str = "textDocument/completion";
+
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: TextDocumentPositionParams| CompletionList::<T>::default())
     }
 }
 
-impl ResolveCompletionOptions {
-    pub(crate) const METHOD: &'static str = "completionItem/resolve";
+impl EndpointOptions for ResolveCompletionOptions {
+    const METHOD: &'static str = "completionItem/resolve";
 
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, ResolveCompletionOptions> {
-        Endpoint::new(Callback::request(|_, item: CompletionItem<T>| item))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, item: CompletionItem<T>| item)
     }
 }
 
@@ -172,10 +172,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * `return` - A list of completions to display.
 
 
-    pub fn on_completion(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position) -> CompletionList<T>) {
-        self.text_document.completion.set_callback(Callback::request(move |server, params: TextDocumentPositionParams| {
+    pub fn on_completion(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> CompletionList<T>>) {
+        self.text_document.completion.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams| {
             callback(server, params.text_document, params.position)
-        }));
+        })));
     }
 
     /// Sets the callback that will be called to compute missing information on [completion items](self), which were previously returned by [`Server::on_completion`].
@@ -186,10 +186,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`CompletionItem`] to resolve.
     ///     * `return` - The resolved completion.
 
-    pub fn on_resolve_completion(&mut self, callback: fn(&mut Server<T>, CompletionItem<T>) -> CompletionItem<T>) {
-        self.text_document.resolve_completion.set_callback(Callback::request(move |server, item| {
+    pub fn on_resolve_completion(&mut self, callback: Option<fn(&mut Server<T>, CompletionItem<T>) -> CompletionItem<T>>) {
+        self.text_document.resolve_completion.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, item| {
             callback(server, item)
-        }));
+        })));
     }
 
     /// The client will request [completions](self) if one of the characters in `trigger_characters` is typed.
@@ -210,16 +210,6 @@ impl<T: TypeProvider> Server<T> {
         self.capabilities.text_document.completion.completion_item.snippet_support
     }
 }
-
-impl Default for CompletionOptions {
-    fn default() -> Self {
-        CompletionOptions {
-            resolve_provider: true,
-            trigger_characters: Vec::new()
-        }
-    }
-}
-
 
 impl<T: TypeProvider> Default for CompletionList<T> {
     fn default() -> Self {

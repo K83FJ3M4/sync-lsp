@@ -9,7 +9,7 @@
 //! there is no way to get the current settings from the client by polling. 
 
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -22,12 +22,12 @@ struct DidChangeConfigurationParams<T> {
     settings: T
 }
 
-impl DidChangeConfigurationOptions {
+impl EndpointOptions for DidChangeConfigurationOptions {
+    const METHOD: &'static str = "workspace/didChangeConfiguration";
+    const IMPLICIT: bool = true;
 
-    pub(crate) const METHOD: &'static str = "workspace/didChangeConfiguration";
-    
-    pub(crate) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidChangeConfigurationOptions> {
-        Endpoint::new(Callback::notification(|_, _: DidChangeConfigurationParams<Value>| ()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidChangeConfigurationParams<Value>| ())
     }
 }
 
@@ -40,9 +40,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * The updated configuration of type [`TypeProvider::Configuration`].
 
-    pub fn on_change_configuration(&mut self, callback: fn(&mut Server<T>, T::Configuration)) {
-        self.workspace.did_change_configuration.set_callback(Callback::notification(move |server, params: DidChangeConfigurationParams<T::Configuration>| {
+    pub fn on_change_configuration(&mut self, callback: Option<fn(&mut Server<T>, T::Configuration)>) {
+        self.workspace.did_change_configuration.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidChangeConfigurationParams<T::Configuration>| {
             callback(server, params.settings)
-        }))
+        })))
     }
 }

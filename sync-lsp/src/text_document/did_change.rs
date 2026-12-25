@@ -6,7 +6,7 @@
 //! via [`Server::on_open`] before.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Deserialize;
 use super::{VersionedTextDocumentIdentifier, Range};
@@ -33,12 +33,11 @@ struct DidChangeTextDocumentParams {
     content_changes: Vec<TextDocumentContentChangeEvent>
 }
 
-impl DidChangeOptions {
+impl EndpointOptions for DidChangeOptions {
+    const METHOD: &'static str = "textDocument/didChange";
 
-    pub(crate) const METHOD: &'static str = "textDocument/didChange";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidChangeOptions> {
-        Endpoint::new(Callback::notification(|_, _: DidChangeTextDocumentParams| ()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidChangeTextDocumentParams| ())
     }
 }
 
@@ -52,9 +51,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`VersionedTextDocumentIdentifier`] of the document that changed.
     ///     * The [`Vec<TextDocumentContentChangeEvent>`] that contains the changes to the document.
     
-    pub fn on_change(&mut self, callback: fn(&mut Server<T>, VersionedTextDocumentIdentifier, Vec<TextDocumentContentChangeEvent>)) {
-        self.text_document.did_change.set_callback(Callback::notification(move |server, params: DidChangeTextDocumentParams| {
+    pub fn on_change(&mut self, callback: Option<fn(&mut Server<T>, VersionedTextDocumentIdentifier, Vec<TextDocumentContentChangeEvent>)>) {
+        self.text_document.did_change.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidChangeTextDocumentParams| {
             callback(server, params.text_document, params.content_changes)
-        }));
+        })));
     }
 }

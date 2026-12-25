@@ -6,7 +6,7 @@
 //! via [`Server::on_open`] before.
 
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use super::TextDocumentIdentifer;
 
@@ -20,14 +20,13 @@ struct DidCloseTextDocumentParams {
 }
 
 
-impl DidCloseOptions {
+impl EndpointOptions for DidCloseOptions {
+    const METHOD: &'static str = "textDocument/didClose";
 
-    pub(crate) const METHOD: &'static str = "textDocument/didClose";
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidCloseTextDocumentParams| {
 
-    pub(crate) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidCloseOptions> {
-        Endpoint::new(Callback::notification(|_, _: DidCloseTextDocumentParams| {
-
-        }))
+        })
     }
 }
 
@@ -40,9 +39,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * The [`TextDocumentIdentifer`] of the document that has been closed.
     
-    pub fn on_close(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer)) {
-        self.text_document.did_close.set_callback(Callback::notification(move |server, params: DidCloseTextDocumentParams| {
+    pub fn on_close(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer)>) {
+        self.text_document.did_close.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidCloseTextDocumentParams| {
             callback(server, params.text_document)
-        }))
+        })))
     }
 }

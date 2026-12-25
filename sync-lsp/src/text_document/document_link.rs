@@ -7,15 +7,15 @@
 //! compute it separately.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::{Deserialize, Serialize};
 use super::{TextDocumentIdentifer, Range, DocumentUri};
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DocumentLinkOptions {
-    resolve_provider: bool
+    pub(crate) resolve_provider: bool
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -38,19 +38,19 @@ pub struct DocumentLink {
     pub target: Option<DocumentUri>
 }
 
-impl DocumentLinkOptions {
-    pub(crate) const METHOD: &'static str = "textDocument/documentLink";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentLinkOptions> {
-        Endpoint::new(Callback::request(|_, _: DocumentLinkParams| Vec::<DocumentLink>::new()))
+impl EndpointOptions for DocumentLinkOptions {
+    const METHOD: &'static str = "textDocument/documentLink";
+
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: DocumentLinkParams| Vec::<DocumentLink>::new())
     }
 }
 
-impl DocumentLinkResolveOptions {
-    pub(crate) const METHOD: &'static str = "documentLink/resolve";
-        
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentLinkResolveOptions> {
-        Endpoint::new(Callback::request(|_, lens: DocumentLink| lens))
+impl EndpointOptions for DocumentLinkResolveOptions {
+    const METHOD: &'static str = "documentLink/resolve";
+
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, lens: DocumentLink| lens)
     }
 }
 
@@ -64,10 +64,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentIdentifer`] of the document that has been opened.
     ///     * `return` - A list of links to display.
 
-    pub fn on_document_link(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer) -> Vec<DocumentLink>) {
-        self.text_document.document_link.set_callback(Callback::request(move |server, params: DocumentLinkParams| {
+    pub fn on_document_link(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer) -> Vec<DocumentLink>>) {
+        self.text_document.document_link.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: DocumentLinkParams| {
             callback(server, params.text_document)
-        }));
+        })));
     }
 
     /// Sets the callback that will be called to compute missing information on [document links](self), which were previously returned by [`Server::on_document_link`].
@@ -78,17 +78,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`DocumentLink`] to resolve.
     ///     * `return` - The resolved link.
 
-    pub fn on_document_link_resolve(&mut self, callback: fn(&mut Server<T>, DocumentLink) -> DocumentLink) {
-        self.text_document.resolve_document_link.set_callback(Callback::request(move |server, params| {
+    pub fn on_document_link_resolve(&mut self, callback: Option<fn(&mut Server<T>, DocumentLink) -> DocumentLink>) {
+        self.text_document.resolve_document_link.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params| {
             callback(server, params)
-        }));
+        })));
     }
 }
 
-impl Default for DocumentLinkOptions {
-    fn default() -> Self {
-        Self {
-            resolve_provider: false
-        }
-    }
-}

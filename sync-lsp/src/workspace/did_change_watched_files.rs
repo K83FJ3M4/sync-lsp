@@ -8,7 +8,7 @@
 use serde_repr::Deserialize_repr;
 use serde::Deserialize;
 use crate::{Server, TypeProvider};
-use crate::connection::{Endpoint, Callback};
+use crate::connection::{EndpointOptions, Callback};
 
 #[derive(Default, Clone)]
 pub(crate) struct DidChangeWatchedFilesOptions;
@@ -49,19 +49,18 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * A vector of [`FileEvent`]s.
 
-    pub fn on_change_watched_files(&mut self, callback: fn (&mut Server<T>, Vec<FileEvent>)) {
-        self.workspace.did_change_watched_files.set_callback(Callback::notification(move |server, params: DidChangeWatchedFilesParams| {
+    pub fn on_change_watched_files(&mut self, callback: Option<fn (&mut Server<T>, Vec<FileEvent>)>) {
+        self.workspace.did_change_watched_files.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidChangeWatchedFilesParams| {
             callback(server, params.changes)
-        }))
+        })))
     }
 }
 
-impl DidChangeWatchedFilesOptions {
-    pub(super) const METHOD: &'static str = "workspace/didChangeWatchedFiles";
+impl EndpointOptions for DidChangeWatchedFilesOptions {
+    const METHOD: &'static str = "workspace/didChangeWatchedFiles";
+    const IMPLICIT: bool = true;
 
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidChangeWatchedFilesOptions> {
-        Endpoint::<T, DidChangeWatchedFilesOptions>::new(
-            Callback::notification(|_, _: DidChangeWatchedFilesParams| ())
-        )
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidChangeWatchedFilesParams| ())
     }
 }

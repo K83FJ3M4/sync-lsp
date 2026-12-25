@@ -6,7 +6,7 @@
 //! break statement, the loop it breaks could be highlighted.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, Position, Range, TextDocumentPositionParams};
 use serde::Serialize;
@@ -37,12 +37,11 @@ pub enum DocumentHighlightKind {
     Write = 3
 }
 
-impl DocumentHighlightOptions {
+impl EndpointOptions for DocumentHighlightOptions {
+    const METHOD: &'static str = "textDocument/documentHighlight";
 
-    pub(crate) const METHOD: &'static str = "textDocument/documentHighlight";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentHighlightOptions> {
-        Endpoint::new(Callback::request(|_, _: TextDocumentPositionParams| Vec::<DocumentHighlight>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: TextDocumentPositionParams| Vec::<DocumentHighlight>::new())
     }
 }
 
@@ -57,9 +56,9 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`Position`] of the cursor.
     ///     * `return` - A list of highlights to display.
 
-    pub fn on_document_highlight(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Vec<DocumentHighlight>) {
-        self.text_document.document_highlight.set_callback(Callback::request(move |server, params: TextDocumentPositionParams| {
+    pub fn on_document_highlight(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> Vec<DocumentHighlight>>) {
+        self.text_document.document_highlight.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams| {
             callback(server, params.text_document, params.position)
-        }))
+        })))
     }
 }

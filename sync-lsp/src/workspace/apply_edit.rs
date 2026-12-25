@@ -65,8 +65,8 @@ impl<T: TypeProvider> Server<T> {
     ///     * A tag of type [`TypeProvider::ApplyEditData`] that was passed to the request.
     ///     * The response data of the client.
 
-    pub fn on_apply_edit_response(&mut self, callback: fn(&mut Server<T>, T::ApplyEditData, ApplyWorkspaceEditResponse)) {
-        self.workspace.apply_edit.callback = Callback::response(callback);
+    pub fn on_apply_edit_response(&mut self, callback: Option<fn(&mut Server<T>, T::ApplyEditData, ApplyWorkspaceEditResponse)>) {
+        self.workspace.apply_edit.callback = callback.map(Callback::response).unwrap_or(ApplyEdit::default().callback);
     }
 }
 

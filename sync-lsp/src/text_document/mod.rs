@@ -1,7 +1,7 @@
 //! A module containing all text document related functionality.
 
 use crate::TypeProvider;
-use crate::connection::Endpoint;
+use crate::connection::{Endpoint, EndpointOptions};
 use crate::{connection::Callback, Server};
 use self::code_action::CodeActionOptions;
 use self::code_lens::{CodeLensOptions, CodeLensResolveOptions};
@@ -147,7 +147,8 @@ pub(crate) struct TextDocumentSyncOptions {
     pub change: TextDocumentSyncKind,
     pub will_save: bool,
     pub will_save_wait_until: bool,
-    pub save: DidSaveOptions
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save: Option<DidSaveOptions>
 }
 
 impl<T: TypeProvider> TextDocumentService<T> {
@@ -185,30 +186,30 @@ impl<T: TypeProvider> Default for TextDocumentService<T> {
     fn default() -> Self {
         TextDocumentService {
             sync_kind: Default::default(),
-            did_open: DidOpenOptions::endpoint(),
-            did_change: DidChangeOptions::endpoint(),
-            will_save: WillSaveOptions::endpoint(),
-            will_save_wait_until: WillSaveWaitUntilOptions::endpoint(),
-            did_save: DidSaveOptions::endpoint(),
-            did_close: DidCloseOptions::endpoint(),
+            did_open: Endpoint::new(),
+            did_change: Endpoint::new(),
+            will_save: Endpoint::new(),
+            will_save_wait_until: Endpoint::new(),
+            did_save: Endpoint::new(),
+            did_close: Endpoint::new(),
             publish_diagnostics: Default::default(),
-            completion: CompletionOptions::endpoint(),
-            resolve_completion: ResolveCompletionOptions::endpoint(),
-            hover: HoverOptions::endpoint(),
-            signature_help: SignatureHelpOptions::endpoint(),
-            references: ReferenceOptions::endpoint(),
-            document_highlight: DocumentHighlightOptions::endpoint(),
-            document_symbol: DocumentSymbolOptions::endpoint(),
-            formatting: DocumentFormattingOptions::endpoint(),
-            range_formatting: RangeFormattingOptions::endpoint(),
-            on_type_formatting: DocumentOnTypeFormattingOptions::endpoint(),
-            definition: DefinitionOptions::endpoint(),
-            code_action: CodeActionOptions::endpoint(),
-            code_lens: CodeLensOptions::endpoint(),
-            resolve_code_lens: CodeLensResolveOptions::endpoint(),
-            document_link: DocumentLinkOptions::endpoint(),
-            resolve_document_link: DocumentLinkResolveOptions::endpoint(),
-            rename: RenameOptions::endpoint()
+            completion: Endpoint::new(),
+            resolve_completion: Endpoint::new(),
+            hover: Endpoint::new(),
+            signature_help: Endpoint::new(),
+            references: Endpoint::new(),
+            document_highlight: Endpoint::new(),
+            document_symbol: Endpoint::new(),
+            formatting: Endpoint::new(),
+            range_formatting: Endpoint::new(),
+            on_type_formatting: Endpoint::new(),
+            definition: Endpoint::new(),
+            code_action: Endpoint::new(),
+            code_lens: Endpoint::new(),
+            resolve_code_lens: Endpoint::new(),
+            document_link: Endpoint::new(),
+            resolve_document_link: Endpoint::new(),
+            rename: Endpoint::new()
         }
     }
 }

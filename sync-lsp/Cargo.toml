@@ -1,6 +1,6 @@
 [package]
 name = "sync-lsp"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Phillip Mendel"]
 edition = "2021"
 description = "A synchronous LSP library for servers"
@@ -20,6 +20,5 @@ serde_repr = "0.1.*"
 sync-lsp-derive = { version = "0.1.0", path = "../sync-lsp-derive" }
 
 [features]
-default = ["mio", "dynamic-callbacks"]
+default = ["mio"]
 mio = ["dep:mio"]
-dynamic-callbacks = []

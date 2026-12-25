@@ -7,7 +7,7 @@
 
 
 use crate::{Server, TypeProvider};
-use crate::connection::{Callback, Endpoint};
+use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use super::TextDocumentIdentifer;
 use serde::Serialize;
@@ -26,12 +26,11 @@ struct DidSaveTextDocumentParams {
 }
 
 
-impl DidSaveOptions {
+impl EndpointOptions for DidSaveOptions {
+    const METHOD: &'static str = "textDocument/didSave";
 
-    pub(crate) const METHOD: &'static str = "textDocument/didSave";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DidSaveOptions> {
-        Endpoint::new(Callback::notification(|_, _: DidSaveTextDocumentParams| ()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::notification(|_, _: DidSaveTextDocumentParams| ())
     }
 }
 
@@ -45,10 +44,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentIdentifer`] of the saved document.
     ///     * The content of the file, if enabled via [`Server::set_save_include_text`].
 
-    pub fn on_save(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Option<String>)) {
-        self.text_document.did_save.set_callback(Callback::notification(move |server, params: DidSaveTextDocumentParams| {
+    pub fn on_save(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Option<String>)>) {
+        self.text_document.did_save.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidSaveTextDocumentParams| {
             callback(server, params.text_document, params.text)
-        }))
+        })))
     }
 
     /// Sets whether the content of the file should be included in the [`Server::on_save`] callback.

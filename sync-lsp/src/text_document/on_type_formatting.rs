@@ -6,7 +6,7 @@
 //! and [`Server::set_on_type_formatting_more_trigger_characters`] can be used to set the characters that trigger formatting.
 
 use crate::TypeProvider;
-use crate::{Server, connection::Endpoint};
+use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::formatting::FormattingOptions;
 use super::{TextDocumentIdentifer, TextEdit, Position};
@@ -29,12 +29,11 @@ struct DocumentOnTypeFormattingParams {
     options: FormattingOptions
 }
 
-impl DocumentOnTypeFormattingOptions {
+impl EndpointOptions for DocumentOnTypeFormattingOptions {
+    const METHOD: &'static str = "textDocument/onTypeFormatting";
 
-    pub(crate) const METHOD: &'static str = "textDocument/onTypeFormatting";
-    
-    pub(super) fn endpoint<T: TypeProvider>() -> Endpoint<T, DocumentOnTypeFormattingOptions> {
-        Endpoint::new(Callback::request(|_, _: DocumentOnTypeFormattingParams| Vec::<TextEdit>::new()))
+    fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
+        Callback::request(|_, _: DocumentOnTypeFormattingParams| Vec::<TextEdit>::new())
     }
 }
 
@@ -51,10 +50,10 @@ impl<T: TypeProvider> Server<T> {
     ///     * `return` - A list of edits to apply to the document.
 
 
-    pub fn on_type_formatting(&mut self, callback: fn(&mut Server<T>, TextDocumentIdentifer, Position, String, FormattingOptions) -> Vec<TextEdit>) {
-        self.text_document.on_type_formatting.set_callback(Callback::request(move |server, params: DocumentOnTypeFormattingParams | {
+    pub fn on_type_formatting(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position, String, FormattingOptions) -> Vec<TextEdit>>) {
+        self.text_document.on_type_formatting.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: DocumentOnTypeFormattingParams | {
             callback(server, params.text_document, params.position, params.ch, params.options)
-        }))
+        })))
     }
     
     /// Sets the first trigger character that triggers [on type formatting](self).
