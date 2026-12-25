@@ -136,6 +136,9 @@ impl<T: TypeProvider> Server<T> {
     /// Until there is either an error or the client sends an exit notification.
     /// An error is also returned if the client exits without a prior shutdown request
     /// or closes the connection.
+    /// 
+    /// Messages logged via the [`log`] crate are sent to the client,
+    /// unless the application has already installed its own logger.
     pub fn serve(self) -> Result<(), Error> {
         RpcConnectionImpl::serve(self)
     }

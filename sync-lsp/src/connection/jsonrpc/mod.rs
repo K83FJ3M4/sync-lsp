@@ -104,7 +104,7 @@ pub(super) mod RpcConnectionImpl {
     use log::{error, set_boxed_logger, set_max_level, LevelFilter};
     use serde::de::DeserializeOwned;
     use serde_json::{Value, from_slice, to_string, to_value, from_value};
-    use std::io::{Error, ErrorKind};
+    use std::io::Error;
     use std::sync::mpsc::channel;
     use serde::Serialize;
     use crate::connection::jsonrpc::message::{Message, MessageID, Version, Error as RpcError};
@@ -119,14 +119,12 @@ pub(super) mod RpcConnectionImpl {
             sender
         };
         
-        if let Err(error) = set_boxed_logger(Box::new(logger)) {
-            return Err(Error::new(ErrorKind::Other, error.to_string()));
+        if set_boxed_logger(Box::new(logger)).is_ok() {
+            #[cfg(debug_assertions)]
+            set_max_level(LevelFilter::Trace);
+            #[cfg(not(debug_assertions))]
+            set_max_level(LevelFilter::Info);
         }
-
-        #[cfg(debug_assertions)]
-        set_max_level(LevelFilter::Trace);
-        #[cfg(not(debug_assertions))]
-        set_max_level(LevelFilter::Info);
 
         while let Some(message) = recv(server.connection()) {
             handle(&mut server, message);

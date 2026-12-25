@@ -5,7 +5,7 @@ use crate::text_document::TextDocumentSyncOptions;
 use super::{ErrorCode, Server};
 use serde_json::from_value;
 use log::error;
-use std::io::{Error, ErrorKind};
+use std::io::Error;
 
 impl<T: TypeProvider> Default for LifecycleService<T> {
     fn default() -> Self {
