@@ -5,6 +5,7 @@
 //! Additionally, the specific characters that trigger signature help can be set via
 //! [`Server::set_signature_help_trigger_characters`].
 
+use crate::connection::Requirement;
 use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
@@ -52,13 +53,10 @@ pub struct ParameterInformation {
 
 impl EndpointOptions for SignatureHelpOptions {
     const METHOD: &'static str = "textDocument/signatureHelp";
+    const REQUIREMENT: Requirement = Requirement::Setter("set_signature_help_trigger_characters");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| SignatureHelp::default())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

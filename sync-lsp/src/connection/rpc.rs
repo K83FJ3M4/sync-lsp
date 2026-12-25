@@ -10,12 +10,9 @@ use super::jsonrpc::{RpcConnection, Callback, RpcError, MessageID, RpcResolver};
 pub(crate) trait EndpointOptions: Clone + Default + Serialize {
     const METHOD: &'static str;
     const ANNOUNCEMENT: Announcement = Announcement::Static;
+    const REQUIREMENT: Requirement = Requirement::None;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>>;
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        Some(Self::default())
-    }
 
     fn dynamic_registration(_: &ClientCapabilities) -> bool {
         false
@@ -26,6 +23,12 @@ pub(crate) enum Announcement {
     Static,
     Dynamic,
     Never
+}
+
+pub(crate) enum Requirement {
+    None,
+    Setter(&'static str),
+    Commands
 }
 
 pub(crate) struct Endpoint<T: TypeProvider, O: EndpointOptions> {
@@ -90,9 +93,16 @@ impl<T: TypeProvider> RpcConnection for Connection<T> {
 
 impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
     pub(crate) fn new() -> Self {
+        Self::with_options(match O::REQUIREMENT {
+            Requirement::None => Some(O::default()),
+            Requirement::Setter(_) | Requirement::Commands => None
+        })
+    }
+
+    pub(crate) fn with_options(options: Option<O>) -> Self {
         Endpoint {
             callback: O::default_callback(),
-            options: O::initial_options::<T>(),
+            options,
             registration: Registration::Unregistered
         }
     }
@@ -206,7 +216,11 @@ impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
     }
 
     fn warn_missing_options() {
-        warn!("{} can't be registered, because its options are not set", O::METHOD)
+        match O::REQUIREMENT {
+            Requirement::None => (),
+            Requirement::Setter(setter) => warn!("{} can't be registered before calling {setter}", O::METHOD),
+            Requirement::Commands => warn!("{} can't be registered, because TypeProvider::Command has no commands", O::METHOD)
+        }
     }
 
     fn register_options(&self) -> Option<Value> {

@@ -51,7 +51,7 @@ impl<T: TypeProvider> Default for WorkspaceService<T> {
             did_change_configuration: Endpoint::new(),
             did_change_watched_files: Endpoint::new(),
             symbol: Endpoint::new(),
-            execute_command: Endpoint::new(),
+            execute_command: Endpoint::with_options(ExecuteCommandOptions::new::<T::Command>()),
             apply_edit: ApplyEdit::default(),           
         }
     }

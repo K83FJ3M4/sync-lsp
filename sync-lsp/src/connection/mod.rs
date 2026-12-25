@@ -7,7 +7,7 @@ use jsonrpc::RpcError;
 pub use jsonrpc::ErrorCode;
 pub use transport::Transport;
 pub(crate) use jsonrpc::{Callback, EmptyParams, RpcConnection, CancelParams};
-pub(crate) use rpc::{Announcement, Endpoint, EndpointOptions};
+pub(crate) use rpc::{Announcement, Endpoint, EndpointOptions, Requirement};
 
 use crate::TypeProvider;
 use crate::lifecycle::LifecycleService;

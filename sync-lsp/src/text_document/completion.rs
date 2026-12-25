@@ -9,7 +9,7 @@
 //! supports snippets, [`Server::snippet_support`] will return true. Otherwise,
 //! [`InsertTextFormat::Snippet`] should not be used.
 
-use crate::connection::Announcement;
+use crate::connection::{Announcement, Requirement};
 use crate::lifecycle::initialize::ClientCapabilities;
 use crate::workspace::execute_command::{serialize_opt_command, deserialize_opt_command};
 use crate::{Server, TypeProvider};
@@ -149,13 +149,10 @@ pub struct CompletionItem<T: TypeProvider> {
 
 impl EndpointOptions for CompletionOptions {
     const METHOD: &'static str = "textDocument/completion";
+    const REQUIREMENT: Requirement = Requirement::Setter("set_completion_trigger_character");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| CompletionList::<T>::default())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

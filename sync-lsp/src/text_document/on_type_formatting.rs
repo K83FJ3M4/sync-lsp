@@ -5,6 +5,7 @@
 //! example be used to fix indentation after a bracket was typed. The characters that
 //! trigger formatting are set via [`Server::set_on_type_formatting_trigger_characters`].
 
+use crate::connection::Requirement;
 use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
@@ -32,13 +33,10 @@ struct DocumentOnTypeFormattingParams {
 
 impl EndpointOptions for DocumentOnTypeFormattingOptions {
     const METHOD: &'static str = "textDocument/onTypeFormatting";
+    const REQUIREMENT: Requirement = Requirement::Setter("set_on_type_formatting_trigger_characters");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentOnTypeFormattingParams| Vec::<TextEdit>::new())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

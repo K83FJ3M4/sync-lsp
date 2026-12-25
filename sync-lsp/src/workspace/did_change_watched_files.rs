@@ -6,7 +6,7 @@
 //! The files to watch are set using [`Server::set_watched_files`].
 //! It's not the only way though. Servers may use other ways like polling file system for changes.
 
-use crate::connection::Announcement;
+use crate::connection::{Announcement, Requirement};
 use crate::lifecycle::initialize::ClientCapabilities;
 use serde::Serialize;
 use serde_repr::Deserialize_repr;
@@ -86,13 +86,10 @@ impl<T: TypeProvider> Server<T> {
 impl EndpointOptions for DidChangeWatchedFilesOptions {
     const METHOD: &'static str = "workspace/didChangeWatchedFiles";
     const ANNOUNCEMENT: Announcement = Announcement::Dynamic;
+    const REQUIREMENT: Requirement = Requirement::Setter("set_watched_files");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidChangeWatchedFilesParams| ())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

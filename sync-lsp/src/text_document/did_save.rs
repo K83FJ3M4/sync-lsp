@@ -6,6 +6,7 @@
 //! file on save.
 
 
+use crate::connection::Requirement;
 use crate::lifecycle::initialize::ClientCapabilities;
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
@@ -29,13 +30,10 @@ struct DidSaveTextDocumentParams {
 
 impl EndpointOptions for DidSaveOptions {
     const METHOD: &'static str = "textDocument/didSave";
+    const REQUIREMENT: Requirement = Requirement::Setter("set_save_include_text");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidSaveTextDocumentParams| ())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

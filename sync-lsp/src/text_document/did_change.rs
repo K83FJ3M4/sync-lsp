@@ -5,6 +5,7 @@
 //! The client should only send this if it claimed ownership of the document
 //! via [`Server::on_open`] before.
 
+use crate::connection::Requirement;
 use crate::lifecycle::initialize::ClientCapabilities;
 use serde::Serialize;
 use crate::TypeProvider;
@@ -40,13 +41,10 @@ struct DidChangeTextDocumentParams {
 
 impl EndpointOptions for DidChangeOptions {
     const METHOD: &'static str = "textDocument/didChange";
+    const REQUIREMENT: Requirement = Requirement::Setter("set_document_sync");
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidChangeTextDocumentParams| ())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        None
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {

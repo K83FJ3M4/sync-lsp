@@ -63,6 +63,7 @@
 //!}
 //! ```
 
+use crate::connection::Requirement;
 use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
@@ -96,17 +97,19 @@ pub trait Command: Clone {
     fn deserialize<'de, T: Deserializer<'de>>(deserializer: T) -> Result<Self, T::Error> where Self: Sized;
 }
 
+impl ExecuteCommandOptions {
+    pub(super) fn new<C: Command>() -> Option<Self> {
+        let commands = C::commands();
+        (!commands.is_empty()).then_some(ExecuteCommandOptions { commands })
+    }
+}
+
 impl EndpointOptions for ExecuteCommandOptions {
     const METHOD: &'static str = "workspace/executeCommand";
+    const REQUIREMENT: Requirement = Requirement::Commands;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: CommandContainer<T::Command>| ())
-    }
-
-    fn initial_options<T: TypeProvider>() -> Option<Self> {
-        Some(ExecuteCommandOptions {
-            commands: T::Command::commands()
-        }).filter(|options| !options.commands.is_empty())
     }
 
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
