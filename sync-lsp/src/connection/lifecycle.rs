@@ -5,6 +5,7 @@ use crate::text_document::TextDocumentSyncOptions;
 use super::{ErrorCode, Server};
 use serde_json::from_value;
 use log::error;
+use std::io::{Error, ErrorKind};
 
 impl<T: TypeProvider> Default for LifecycleService<T> {
     fn default() -> Self {
@@ -83,7 +84,7 @@ fn shutdown(server: &mut Server<impl TypeProvider>) {
 }
 
 fn exit(server: &mut Server<impl TypeProvider>) {
-    server.lifecycle.exit = Exit(exit_error);
+    server.connection.exited = true;
 }
 
 fn initialize_error(server: &mut Server<impl TypeProvider>, _: InitializeParams) -> InitializeResult {
@@ -108,8 +109,8 @@ fn shutdown_error(server: &mut Server<impl TypeProvider>) {
 }
 
 fn exit_error(server: &mut Server<impl TypeProvider>) {
-    server.connection.error::<()>(
-        ErrorCode::InvalidRequest,
-        "Only a shut down server may be exited".to_string()
-    );
+    server.connection.exited = true;
+    *server.connection.transport.error() = Some(Error::other(
+        "Only a shut down server may be exited"
+    ));
 }

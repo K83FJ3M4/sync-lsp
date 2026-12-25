@@ -4,6 +4,7 @@ use std::{io::{
     StdinLock,
     StdoutLock,
     Error,
+    ErrorKind,
     stdin,
     stdout, BufReader
 }, net::{ToSocketAddrs, TcpListener}};
@@ -259,11 +260,15 @@ impl Transport {
     fn try_recv(&mut self) -> Result<Vec<u8>, Error> {
         loop {
             let mut content_length: Option<usize> = None;
+            let mut complete = false;
     
             for line in self.raw.input().lines() {
 
                 let line = line?;
-                if line.is_empty() { break }
+                if line.is_empty() {
+                    complete = true;
+                    break
+                }
 
                 match line.split_once(": ") {
                     Some(("Content-Length", value)) => content_length = Some(
@@ -284,6 +289,8 @@ impl Transport {
                     Some((header, ..)) => warn!("Unknown header: {header}")
                 }
             }
+
+            if !complete { return Err(ErrorKind::UnexpectedEof.into()) }
 
             let Some(content_length) = content_length else {
                 error!("Received a message without a Content-Length");

@@ -34,6 +34,10 @@ impl<T: TypeProvider> RpcConnection for Connection<T> {
         self.error.take()
     }
 
+    fn exited(&self) -> bool {
+        self.exited
+    }
+
     fn log(&mut self, level: Level, message: String) {
         let r#type = match level {
             Level::Error => MessageType::Error,

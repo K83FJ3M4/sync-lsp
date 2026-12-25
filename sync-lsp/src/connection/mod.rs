@@ -91,6 +91,7 @@ pub struct Connection<T: TypeProvider> {
     transport: Transport,
     error: Option<RpcError>,
     current_request: Option<MessageID>,
+    exited: bool,
     marker: PhantomData<T>
 }
 
@@ -132,7 +133,9 @@ impl<T: TypeProvider> Server<T> {
     }
 
     /// Starts the server. This will block the current thread.
-    /// Until there is either an error or the client sends a shutdown request.
+    /// Until there is either an error or the client sends an exit notification.
+    /// An error is also returned if the client exits without a prior shutdown request
+    /// or closes the connection.
     pub fn serve(self) -> Result<(), Error> {
         RpcConnectionImpl::serve(self)
     }
@@ -144,6 +147,7 @@ impl<T: TypeProvider> Connection<T> {
             transport,
             error: None,
             current_request: None,
+            exited: false,
             marker: PhantomData
         }
     }

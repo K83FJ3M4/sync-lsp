@@ -20,6 +20,7 @@ pub(crate) trait RpcResolver: Sized + 'static {
 pub(crate) trait RpcConnection: Sized + 'static {
     fn transport(&mut self) -> &mut Transport;
     fn take_error(&mut self) -> Option<RpcError>;
+    fn exited(&self) -> bool;
     fn log(&mut self, level: Level, message: String);
     fn set_current_request(&mut self, id: Option<MessageID>);
 
@@ -132,6 +133,7 @@ pub(super) mod RpcConnectionImpl {
             while let Ok((level, message)) = receiver.try_recv() {
                 server.connection().log(level, message);
             }
+            if server.connection().exited() { break }
         }
 
         if let Some(error) = server.connection().transport().error().take() {
@@ -252,7 +254,7 @@ pub(super) mod RpcConnectionImpl {
         }
 
         if let Err(error) = result {
-            return error!("Failed to parse result for {method}#{tag}: {}", error);
+            error!("Failed to parse result for {method}#{tag}: {}", error);
         }
     }
 
@@ -281,7 +283,7 @@ pub(super) mod RpcConnectionImpl {
         handler(server, tag.to_string(), None).ok();
 
         if let Some(error) = server.connection().take_error() {
-            return error!("Failed to process {method}#{tag}: {}", error.message);
+            error!("Failed to process {method}#{tag}: {}", error.message);
         }
     }
 
@@ -303,7 +305,7 @@ pub(super) mod RpcConnectionImpl {
         }
 
         if let Err(error) = result {
-            return error!("Failed to parse params for {method}: {}", error);
+            error!("Failed to parse params for {method}: {}", error);
         }
     }
 
