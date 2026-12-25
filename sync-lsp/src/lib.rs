@@ -30,6 +30,3 @@ pub trait TypeProvider: 'static {
     type ShowMessageRequestData: Serialize + DeserializeOwned + Default;
     type ApplyEditData: Serialize + DeserializeOwned + Default;
 }
-
-//TODO
-//Implement dynamic registration support

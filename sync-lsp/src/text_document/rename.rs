@@ -4,6 +4,8 @@
 //! If a user chooses to rename a symbol, the server can be notified via [`Server::on_rename`]
 //! and also rename all references to that symbol.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::workspace::apply_edit::WorkspaceEdit;
 use crate::{Server, connection::EndpointOptions};
@@ -11,7 +13,7 @@ use crate::connection::Callback;
 use super::{TextDocumentIdentifer, Position};
 use serde::Deserialize;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct RenameOptions;
 
 #[derive(Deserialize)]
@@ -27,6 +29,10 @@ impl EndpointOptions for RenameOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: RenameParams| WorkspaceEdit::default())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.rename.dynamic_registration
     }
 }
 

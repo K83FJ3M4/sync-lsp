@@ -4,13 +4,15 @@
 //! Some server may be capable of formatting a document. If so, [`Server::on_formatting`] can be used to
 //! provide this functionality to the client. It can be triggered either manually or automatically.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, TextEdit};
 use serde::Deserialize;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct DocumentFormattingOptions;
 
 #[derive(Deserialize)]
@@ -38,6 +40,10 @@ impl EndpointOptions for DocumentFormattingOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentFormattingParams| Vec::<TextEdit>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.formatting.dynamic_registration
     }
 }
 

@@ -6,6 +6,8 @@
 //! in the source code. Optionally a command can be attached later on
 //! via [`Server::on_resolve_code_lens`].
 
+use crate::connection::Announcement;
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -16,10 +18,10 @@ use crate::workspace::execute_command::{Command, serialize_opt_command, deserial
 #[derive(Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CodeLensOptions {
-    pub(crate) resolve_provider: bool
+    resolve_provider: bool
 }
 
-#[derive(Clone, Default)]
+#[derive(Serialize, Clone, Default)]
 pub(crate) struct CodeLensResolveOptions;
 
 #[derive(Deserialize)]
@@ -52,10 +54,15 @@ impl EndpointOptions for CodeLensOptions {
             Vec::<CodeLens<T::Command, T::CodeLensData>>::new()
         })
     }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.code_lens.dynamic_registration
+    }
 }
 
 impl EndpointOptions for CodeLensResolveOptions {
     const METHOD: &'static str = "codeLens/resolve";
+    const ANNOUNCEMENT: Announcement = Announcement::Never;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, lens: CodeLens<T::Command, T::CodeLensData>| lens)
@@ -87,9 +94,11 @@ impl<T: TypeProvider> Server<T> {
     ///    * `return` - The resolved code lens.
 
     pub fn on_resolve_code_lens(&mut self, callback: Option<fn(&mut Server<T>, CodeLens<T::Command, T::CodeLensData>) -> CodeLens<T::Command, T::CodeLensData>>) {
+        let resolve_provider = callback.is_some();
         self.text_document.resolve_code_lens.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params| {
             callback(server, params)
         })));
+        self.text_document.code_lens.update_options(&mut self.connection, |options| options.resolve_provider = resolve_provider);
     }
 }
 

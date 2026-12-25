@@ -63,6 +63,7 @@
 //!}
 //! ```
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -102,10 +103,14 @@ impl EndpointOptions for ExecuteCommandOptions {
         Callback::request(|_, _: CommandContainer<T::Command>| ())
     }
 
-    fn initial_options<T: TypeProvider>() -> Self {
-        ExecuteCommandOptions {
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        Some(ExecuteCommandOptions {
             commands: T::Command::commands()
-        }
+        }).filter(|options| !options.commands.is_empty())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.workspace.execute_command.dynamic_registration
     }
 }
 
@@ -117,6 +122,8 @@ impl<T: TypeProvider> Server<T> {
     /// * `callback` - A callback which is called with the following parameters as soon as the corresponding request is received:
     ///     * The server instance receiving the response.
     ///     * The `Command` to be executed.
+    /// 
+    /// This requires [`TypeProvider::Command`] to define at least one command.
     
     pub fn on_execute_command<R: 'static + Serialize>(&mut self, callback: Option<fn(&mut Server<T>, T::Command) -> R>) {
         self.workspace.execute_command.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: CommandContainer<T::Command>| {

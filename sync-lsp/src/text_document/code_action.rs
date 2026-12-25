@@ -6,6 +6,8 @@
 //! in the user interface and may for example represent code fixes or
 //! refactoring options.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::workspace::execute_command::CommandContainer;
 use crate::{Server, connection::EndpointOptions};
@@ -14,7 +16,7 @@ use serde::Deserialize;
 use super::publish_diagnostics::Diagnostic;
 use super::{TextDocumentIdentifer, Range};
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct CodeActionOptions;
 
 #[derive(Deserialize)]
@@ -37,6 +39,10 @@ impl EndpointOptions for CodeActionOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: CodeActionParams| Vec::<()>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.code_action.dynamic_registration
     }
 }
 

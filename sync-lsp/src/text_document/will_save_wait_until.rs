@@ -4,6 +4,8 @@
 //! Whenever a document is about to be saved, [`Server::on_will_save_wait_until`]
 //! gives the server a chance to modify the document before it is saved.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -11,7 +13,7 @@ use serde::Deserialize;
 use super::will_save::TextDocumentSaveReason;
 use super::{TextDocumentIdentifer, TextEdit};
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct WillSaveWaitUntilOptions;
 
 #[derive(Deserialize)]
@@ -26,6 +28,10 @@ impl EndpointOptions for WillSaveWaitUntilOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: WillSaveWaitUntilTextDocumentParams| Vec::<TextEdit>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.dynamic_registration
     }
 }
 

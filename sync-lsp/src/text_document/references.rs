@@ -4,13 +4,15 @@
 //! A client can resolve references to a symbol via [`Server::on_references`], which could
 //! be used to implement "Find all references" functionality.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, Position, Location};
 use serde::Deserialize;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct ReferenceOptions;
 
 #[derive(Deserialize, Debug)]
@@ -34,6 +36,10 @@ impl EndpointOptions for ReferenceOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: ReferenceParams| Vec::<Location>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.references.dynamic_registration
     }
 }
 

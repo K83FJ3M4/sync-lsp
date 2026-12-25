@@ -3,15 +3,27 @@
 //! # Usage
 //! The [`Server::on_change_watched_files`] notification signals changes to files or folders watched by the server.
 //! The recomended way for servers to collect file changes is this notification, 
-//! tough it's not the only way. Servers may use other ways like polling file system for changes.
+//! The files to watch are set using [`Server::set_watched_files`].
+//! It's not the only way though. Servers may use other ways like polling file system for changes.
 
+use crate::connection::Announcement;
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use serde_repr::Deserialize_repr;
 use serde::Deserialize;
 use crate::{Server, TypeProvider};
 use crate::connection::{EndpointOptions, Callback};
 
-#[derive(Default, Clone)]
-pub(crate) struct DidChangeWatchedFilesOptions;
+#[derive(Serialize, Default, Clone)]
+pub(crate) struct DidChangeWatchedFilesOptions {
+    watchers: Vec<FileSystemWatcher>
+}
+
+#[derive(Serialize, Default, Clone)]
+#[serde(rename_all = "camelCase")]
+struct FileSystemWatcher {
+    glob_pattern: String
+}
 
 /// A file event that is sent by the client when a file is created, changed or deleted.
 #[derive(Deserialize, Debug)]
@@ -48,19 +60,42 @@ impl<T: TypeProvider> Server<T> {
     /// * `callback` - A callback which is called with the following parameters as soon as watch file changes are received:
     ///     * The server instance receiving the response.
     ///     * A vector of [`FileEvent`]s.
+    /// 
+    /// This requires [`Server::set_watched_files`] to be called first.
 
     pub fn on_change_watched_files(&mut self, callback: Option<fn (&mut Server<T>, Vec<FileEvent>)>) {
         self.workspace.did_change_watched_files.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidChangeWatchedFilesParams| {
             callback(server, params.changes)
         })))
     }
+
+    /// Sets the files for which [`Server::on_change_watched_files`] is called.
+    /// This has no effect if the client doesn't support dynamic registration of file watchers.
+    /// 
+    /// # Argument
+    /// * `glob_patterns` - A list of glob patterns like `**/*.rs`.
+
+    pub fn set_watched_files(&mut self, glob_patterns: Vec<String>) {
+        let watchers = glob_patterns.into_iter()
+            .map(|glob_pattern| FileSystemWatcher { glob_pattern })
+            .collect();
+        self.workspace.did_change_watched_files.set_options(&mut self.connection, DidChangeWatchedFilesOptions { watchers });
+    }
 }
 
 impl EndpointOptions for DidChangeWatchedFilesOptions {
     const METHOD: &'static str = "workspace/didChangeWatchedFiles";
-    const IMPLICIT: bool = true;
+    const ANNOUNCEMENT: Announcement = Announcement::Dynamic;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidChangeWatchedFilesParams| ())
+    }
+
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        None
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.workspace.did_change_watched_files.dynamic_registration
     }
 }

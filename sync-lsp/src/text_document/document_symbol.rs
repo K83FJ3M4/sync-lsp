@@ -4,6 +4,8 @@
 //! The client can request a list of symbols from the server via [`Server::on_document_symbol`]
 //! at any time. This is useful for the user to navigate to a specific symbol in a file.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::workspace::symbol::SymbolInformation;
 use crate::{Server, connection::EndpointOptions};
@@ -11,7 +13,7 @@ use crate::connection::Callback;
 use super::TextDocumentIdentifer;
 use serde::Deserialize;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub struct DocumentSymbolOptions;
 
 #[derive(Deserialize, Debug)]
@@ -25,6 +27,10 @@ impl EndpointOptions for DocumentSymbolOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentSymbolParams| Vec::<SymbolInformation>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.document_symbol.dynamic_registration
     }
 }
 

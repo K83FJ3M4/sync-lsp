@@ -4,13 +4,14 @@
 //! Additional information about a specific symbol in the document can be requested via [`Server::on_hover`].
 //! by the client.
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use serde::Serialize;
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Range, Position};
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct HoverOptions;
 
 /// A hover represents additional information for a symbol.
@@ -41,6 +42,10 @@ impl EndpointOptions for HoverOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| Hover::default())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.hover.dynamic_registration
     }
 }
 

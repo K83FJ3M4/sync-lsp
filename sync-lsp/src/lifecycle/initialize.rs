@@ -8,6 +8,7 @@ use crate::text_document::completion::CompletionOptions;
 use crate::text_document::document_link::DocumentLinkOptions;
 use crate::text_document::on_type_formatting::DocumentOnTypeFormattingOptions;
 use crate::text_document::signature_help::SignatureHelpOptions;
+use crate::workspace::WorkspaceClientCapabilities;
 use crate::workspace::execute_command::ExecuteCommandOptions;
 
 pub(crate) struct Initialize<T: TypeProvider>
@@ -34,7 +35,7 @@ pub(crate) struct InitializeResult {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub(crate) struct ClientCapabilities {
-    //pub(crate) workspace: Option<WorkspaceClientCapabilities>,
+    pub(crate) workspace: WorkspaceClientCapabilities,
     pub(crate) text_document: TextDocumentClientCapabilities,
     //pub(crate) experimental: Option<Value>,
 }

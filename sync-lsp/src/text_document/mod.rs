@@ -2,6 +2,7 @@
 
 use crate::TypeProvider;
 use crate::connection::{Endpoint, EndpointOptions};
+use crate::lifecycle::initialize::DynamicRegistration;
 use crate::{connection::Callback, Server};
 use self::code_action::CodeActionOptions;
 use self::code_lens::{CodeLensOptions, CodeLensResolveOptions};
@@ -99,11 +100,24 @@ pub struct VersionedTextDocumentIdentifier {
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct TextDocumentClientCapabilities {
-    completion: CompletionCapabilities
+    pub(super) completion: CompletionCapabilities,
+    pub(super) synchronization: DynamicRegistration,
+    pub(super) hover: DynamicRegistration,
+    pub(super) signature_help: DynamicRegistration,
+    pub(super) references: DynamicRegistration,
+    pub(super) document_highlight: DynamicRegistration,
+    pub(super) document_symbol: DynamicRegistration,
+    pub(super) formatting: DynamicRegistration,
+    pub(super) range_formatting: DynamicRegistration,
+    pub(super) on_type_formatting: DynamicRegistration,
+    pub(super) definition: DynamicRegistration,
+    pub(super) code_action: DynamicRegistration,
+    pub(super) code_lens: DynamicRegistration,
+    pub(super) document_link: DynamicRegistration,
+    pub(super) rename: DynamicRegistration
 }
 
 pub(super) struct TextDocumentService<T: TypeProvider> {
-    pub(super) sync_kind: TextDocumentSyncKind,
     pub(super) did_open: Endpoint<T, DidOpenOptions>,
     pub(super) did_change: Endpoint<T, DidChangeOptions>,
     pub(super) will_save: Endpoint<T, WillSaveOptions>,
@@ -185,7 +199,6 @@ impl<T: TypeProvider> TextDocumentService<T> {
 impl<T: TypeProvider> Default for TextDocumentService<T> {
     fn default() -> Self {
         TextDocumentService {
-            sync_kind: Default::default(),
             did_open: Endpoint::new(),
             did_change: Endpoint::new(),
             will_save: Endpoint::new(),
@@ -211,11 +224,5 @@ impl<T: TypeProvider> Default for TextDocumentService<T> {
             resolve_document_link: Endpoint::new(),
             rename: Endpoint::new()
         }
-    }
-}
-
-impl<T: TypeProvider> Server<T> {
-    pub fn set_document_sync(&mut self, sync_kind: TextDocumentSyncKind) {
-        self.text_document.sync_kind = sync_kind;
     }
 }

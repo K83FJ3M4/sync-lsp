@@ -1,23 +1,36 @@
 use log::{warn, Level};
+use serde::Serialize;
+use serde_json::{to_value, Map, Value};
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::window::MessageType;
 use crate::{Connection, TypeProvider, Server};
 use super::jsonrpc::{RpcConnection, Callback, RpcError, MessageID, RpcResolver};
 
-pub(crate) trait EndpointOptions: Clone + Default {
+pub(crate) trait EndpointOptions: Clone + Default + Serialize {
     const METHOD: &'static str;
-    const IMPLICIT: bool = false;
+    const ANNOUNCEMENT: Announcement = Announcement::Static;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>>;
 
-    fn initial_options<T: TypeProvider>() -> Self {
-        Self::default()
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        Some(Self::default())
     }
+
+    fn dynamic_registration(_: &ClientCapabilities) -> bool {
+        false
+    }
+}
+
+pub(crate) enum Announcement {
+    Static,
+    Dynamic,
+    Never
 }
 
 pub(crate) struct Endpoint<T: TypeProvider, O: EndpointOptions> {
     callback: Callback<Server<T>>,
-    options: O,
+    options: Option<O>,
     registration: Registration
 }
 
@@ -25,7 +38,9 @@ pub(crate) struct Endpoint<T: TypeProvider, O: EndpointOptions> {
 enum Registration {
     Implicit,
     Unregistered,
-    Static
+    Pending,
+    Static,
+    Dynamic(u32)
 }
 
 impl<T: TypeProvider> RpcResolver for Server<T> {
@@ -78,39 +93,132 @@ impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
         Endpoint {
             callback: O::default_callback(),
             options: O::initial_options::<T>(),
-            registration: match O::IMPLICIT {
-                true => Registration::Implicit,
-                false => Registration::Unregistered
-            }
+            registration: Registration::Unregistered
         }
     }
 
-    pub(super) fn registered(&self) -> bool {
+    pub(crate) fn enabled(&self) -> bool {
         self.registration != Registration::Unregistered
     }
 
-    pub(super) fn registered_options(&self) -> Option<O> {
-        self.registered().then(|| self.options.clone())
+    pub(super) fn announce(&mut self) -> Option<O> {
+        if self.registration != Registration::Static { return None }
+
+        if self.options.is_none() {
+            self.registration = Registration::Unregistered;
+            Self::warn_missing_options();
+        }
+
+        self.options.clone()
     }
 
-    pub(crate) fn options_mut(&mut self) -> &mut O {
-        &mut self.options
+    pub(super) fn register_static(&mut self) {
+        self.registration = Registration::Static;
+    }
+
+    pub(super) fn register_pending(&mut self, connection: &mut Connection<T>) {
+        if self.registration == Registration::Pending {
+            self.register(connection);
+        }
+    }
+
+    pub(crate) fn set_options(&mut self, connection: &mut Connection<T>, options: O) {
+        let previous = self.register_options();
+        self.options = Some(options);
+        self.refresh(connection, previous);
+    }
+
+    pub(crate) fn update_options(&mut self, connection: &mut Connection<T>, update: impl FnOnce(&mut O)) {
+        let previous = self.register_options();
+        self.options.as_mut().map(update);
+        self.refresh(connection, previous);
+    }
+
+    fn refresh(&mut self, connection: &mut Connection<T>, previous: Option<Value>) {
+        if !connection.initialized || self.register_options() == previous { return }
+
+        self.clear_rejected(connection);
+        match self.registration {
+            Registration::Dynamic(id) => {
+                self.register(connection);
+                connection.unregister(id, O::METHOD);
+            },
+            Registration::Static => warn!("The options of {} can't be changed after initialization", O::METHOD),
+            Registration::Implicit | Registration::Unregistered | Registration::Pending => ()
+        }
     }
 
     pub(crate) fn set_callback(&mut self, connection: &mut Connection<T>, callback: Option<Callback<Server<T>>>) {
-        match (self.registration, &callback) {
-            (Registration::Implicit, _) => (),
-            (_, Some(_)) if !connection.initialized => self.registration = Registration::Static,
-            (_, None) if !connection.initialized => self.registration = Registration::Unregistered,
-            (Registration::Unregistered, Some(_)) => warn!("{} can't be registered after initialization", O::METHOD),
-            (Registration::Static, None) => warn!("{} can't be unregistered after initialization", O::METHOD),
-            (Registration::Unregistered, None) | (Registration::Static, Some(_)) => ()
-        }
-
+        let enabled = callback.is_some();
         self.callback = callback.unwrap_or_else(O::default_callback);
+
+        self.clear_rejected(connection);
+        match self.registration {
+            _ if !enabled && !connection.initialized => self.registration = Registration::Unregistered,
+            _ if !connection.initialized => self.registration = match O::ANNOUNCEMENT {
+                Announcement::Static => Registration::Static,
+                Announcement::Dynamic => Registration::Pending,
+                Announcement::Never => Registration::Implicit
+            },
+            Registration::Implicit if !enabled => self.registration = Registration::Unregistered,
+            Registration::Unregistered if enabled => self.register(connection),
+            Registration::Pending if !enabled => self.registration = Registration::Unregistered,
+            Registration::Static if !enabled => warn!("{} can't be unregistered, since it was registered during initialization", O::METHOD),
+            Registration::Dynamic(id) if !enabled => {
+                self.registration = Registration::Unregistered;
+                connection.unregister(id, O::METHOD);
+            },
+            _ => ()
+        }
     }
 
     pub(crate) fn callback(&self) -> Callback<Server<T>> {
         self.callback.clone()
+    }
+
+    fn register(&mut self, connection: &mut Connection<T>) {
+        self.registration = Registration::Unregistered;
+
+        if let Announcement::Never = O::ANNOUNCEMENT {
+            self.registration = Registration::Implicit;
+            return
+        }
+
+        let Some(options) = self.register_options() else {
+            return Self::warn_missing_options()
+        };
+
+        if !O::dynamic_registration(&connection.capabilities) {
+            return warn!("The client doesn't support dynamic registration of {}", O::METHOD)
+        }
+
+        if let Some(id) = connection.register(O::METHOD, options) {
+            self.registration = Registration::Dynamic(id);
+        }
+    }
+
+    fn clear_rejected(&mut self, connection: &mut Connection<T>) {
+        if let Registration::Dynamic(id) = self.registration {
+            if connection.rejected_registrations.remove(&id) {
+                self.registration = Registration::Unregistered;
+            }
+        }
+    }
+
+    fn warn_missing_options() {
+        warn!("{} can't be registered, because its options are not set", O::METHOD)
+    }
+
+    fn register_options(&self) -> Option<Value> {
+        let mut options = match to_value(self.options.as_ref()?) {
+            Ok(Value::Object(options)) => options,
+            _ => Map::new()
+        };
+
+        if O::METHOD.starts_with("textDocument/") {
+            options.insert("documentSelector".to_string(), Value::Null);
+        }
+
+        Some(Value::Object(options))
     }
 }

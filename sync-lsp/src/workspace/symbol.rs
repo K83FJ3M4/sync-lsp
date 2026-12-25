@@ -6,6 +6,7 @@
 //! location in a source file. They can either be queried for a specific file or,
 //! like in this case, for the whole workspace using [`Server::on_symbol`].
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::text_document::Location;
 use crate::{Server, connection::EndpointOptions};
@@ -13,7 +14,7 @@ use crate::connection::Callback;
 use serde::{Deserialize, Serialize};
 use serde_repr::Serialize_repr;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct SymbolOptions;
 
 #[derive(Deserialize)]
@@ -68,6 +69,10 @@ impl EndpointOptions for SymbolOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: WorkspaceSymbolParams| Vec::<SymbolInformation>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.workspace.symbol.dynamic_registration
     }
 }
 

@@ -9,6 +9,8 @@
 //! supports snippets, [`Server::snippet_support`] will return true. Otherwise,
 //! [`InsertTextFormat::Snippet`] should not be used.
 
+use crate::connection::Announcement;
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::workspace::execute_command::{serialize_opt_command, deserialize_opt_command};
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
@@ -19,15 +21,15 @@ use super::{TextDocumentIdentifer, TextDocumentPositionParams, Position, TextEdi
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CompletionOptions {
-    pub(crate) resolve_provider: bool,
+    resolve_provider: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     trigger_characters: Vec<String>
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
-pub(super) struct CompletionCapabilities {
-    dynamic_registration: bool,
+pub(crate) struct CompletionCapabilities {
+    pub(super) dynamic_registration: bool,
     completion_item: ItemCapabilities,
 }
 
@@ -38,7 +40,7 @@ struct ItemCapabilities {
 }
 
 
-#[derive(Clone, Default)]
+#[derive(Serialize, Clone, Default)]
 pub(crate) struct ResolveCompletionOptions;
 
 /// A list of completion items.
@@ -151,10 +153,19 @@ impl EndpointOptions for CompletionOptions {
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| CompletionList::<T>::default())
     }
+
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        None
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.completion.dynamic_registration
+    }
 }
 
 impl EndpointOptions for ResolveCompletionOptions {
     const METHOD: &'static str = "completionItem/resolve";
+    const ANNOUNCEMENT: Announcement = Announcement::Never;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, item: CompletionItem<T>| item)
@@ -170,6 +181,8 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * The [`TextDocumentIdentifer`] of the document for which completions are requested.
     ///     * `return` - A list of completions to display.
+    /// 
+    /// This requires [`Server::set_completion_trigger_character`] to be called first.
 
 
     pub fn on_completion(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> CompletionList<T>>) {
@@ -187,9 +200,11 @@ impl<T: TypeProvider> Server<T> {
     ///     * `return` - The resolved completion.
 
     pub fn on_resolve_completion(&mut self, callback: Option<fn(&mut Server<T>, CompletionItem<T>) -> CompletionItem<T>>) {
+        let resolve_provider = callback.is_some();
         self.text_document.resolve_completion.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, item| {
             callback(server, item)
         })));
+        self.text_document.completion.update_options(&mut self.connection, |options| options.resolve_provider = resolve_provider);
     }
 
     /// The client will request [completions](self) if one of the characters in `trigger_characters` is typed.
@@ -198,7 +213,8 @@ impl<T: TypeProvider> Server<T> {
     /// * `trigger_characters` - A list of characters that trigger completion. 
 
     pub fn set_completion_trigger_character(&mut self, trigger_characters: Vec<String>) {
-        self.text_document.completion.options_mut().trigger_characters = trigger_characters;
+        let resolve_provider = self.text_document.resolve_completion.enabled();
+        self.text_document.completion.set_options(&mut self.connection, CompletionOptions { resolve_provider, trigger_characters });
     }
 
     /// Returns whether the client supports snippets for [completion items](self).
@@ -207,7 +223,7 @@ impl<T: TypeProvider> Server<T> {
     /// * `true` if the client supports snippets, `false` otherwise.
 
     pub fn snippet_support(&self) -> bool {
-        self.capabilities.text_document.completion.completion_item.snippet_support
+        self.connection.capabilities.text_document.completion.completion_item.snippet_support
     }
 }
 

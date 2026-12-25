@@ -33,46 +33,45 @@ fn initialize(server: &mut Server<impl TypeProvider>, params: InitializeParams) 
         };
     };
     
-    server.capabilities = params.capabilities;
+    server.connection.capabilities = params.capabilities;
     server.process_id = params.process_id;
     server.root_uri = params.root_uri
         .or(params.root_path);
 
     server.connection.initialized = true;
 
-    let text_document = &mut server.text_document;
-    text_document.completion.options_mut().resolve_provider = text_document.resolve_completion.registered();
-    text_document.code_lens.options_mut().resolve_provider = text_document.resolve_code_lens.registered();
-    text_document.document_link.options_mut().resolve_provider = text_document.resolve_document_link.registered();
+    let open_close = server.text_document.did_open.enabled() | server.text_document.did_close.enabled();
+    if open_close {
+        server.text_document.did_open.register_static();
+        server.text_document.did_close.register_static();
+    }
 
     InitializeResult {
         capabilities: ServerCapabilities {
             text_document_sync: Some(TextDocumentSyncOptions {
-                open_close: server.text_document.did_open.registered() | server.text_document.did_close.registered(),
-                change: match server.text_document.did_change.registered() {
-                    true => server.text_document.sync_kind,
-                    false => TextDocumentSyncKind::None
-                },
-                will_save: server.text_document.will_save.registered(),
-                will_save_wait_until: server.text_document.will_save_wait_until.registered(),
-                save: server.text_document.did_save.registered_options()
+                open_close,
+                change: server.text_document.did_change.announce()
+                    .map_or(TextDocumentSyncKind::None, |options| options.sync_kind),
+                will_save: server.text_document.will_save.announce().is_some(),
+                will_save_wait_until: server.text_document.will_save_wait_until.announce().is_some(),
+                save: server.text_document.did_save.announce()
             }),
-            completion_provider: server.text_document.completion.registered_options(),
-            execute_command_provider: server.workspace.execute_command.registered_options(),
-            signature_help_provider: server.text_document.signature_help.registered_options(),
-            document_on_type_formatting_provider: server.text_document.on_type_formatting.registered_options(),
-            code_lens_provider: server.text_document.code_lens.registered_options(),
-            document_link_provider: server.text_document.document_link.registered_options(),
-            hover_provider: server.text_document.hover.registered(),
-            definition_provider: server.text_document.definition.registered(),
-            references_provider: server.text_document.references.registered(),
-            document_highlight_provider: server.text_document.document_highlight.registered(),
-            document_symbol_provider: server.text_document.document_symbol.registered(),
-            workspace_symbol_provider: server.workspace.symbol.registered(),
-            code_action_provider: server.text_document.code_action.registered(),
-            document_formatting_provider: server.text_document.formatting.registered(),
-            document_range_formatting_provider: server.text_document.range_formatting.registered(),
-            rename_provider: server.text_document.rename.registered(),
+            completion_provider: server.text_document.completion.announce(),
+            execute_command_provider: server.workspace.execute_command.announce(),
+            signature_help_provider: server.text_document.signature_help.announce(),
+            document_on_type_formatting_provider: server.text_document.on_type_formatting.announce(),
+            code_lens_provider: server.text_document.code_lens.announce(),
+            document_link_provider: server.text_document.document_link.announce(),
+            hover_provider: server.text_document.hover.announce().is_some(),
+            definition_provider: server.text_document.definition.announce().is_some(),
+            references_provider: server.text_document.references.announce().is_some(),
+            document_highlight_provider: server.text_document.document_highlight.announce().is_some(),
+            document_symbol_provider: server.text_document.document_symbol.announce().is_some(),
+            workspace_symbol_provider: server.workspace.symbol.announce().is_some(),
+            code_action_provider: server.text_document.code_action.announce().is_some(),
+            document_formatting_provider: server.text_document.formatting.announce().is_some(),
+            document_range_formatting_provider: server.text_document.range_formatting.announce().is_some(),
+            rename_provider: server.text_document.rename.announce().is_some(),
         }
     }
 }
@@ -80,6 +79,7 @@ fn initialize(server: &mut Server<impl TypeProvider>, params: InitializeParams) 
 fn initialized(server: &mut Server<impl TypeProvider>) {
     server.lifecycle.initialized = Initialized(initialized_error);
     server.lifecycle.shutdown = Shutdown(shutdown);
+    server.workspace.did_change_watched_files.register_pending(&mut server.connection);
 }
 
 fn shutdown(server: &mut Server<impl TypeProvider>) {

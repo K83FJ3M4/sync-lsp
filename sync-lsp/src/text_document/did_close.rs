@@ -5,12 +5,14 @@
 //! The client should only send this if it claimed ownership of the document
 //! via [`Server::on_open`] before.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use super::TextDocumentIdentifer;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct DidCloseOptions;
 
 #[derive(Deserialize)]
@@ -27,6 +29,10 @@ impl EndpointOptions for DidCloseOptions {
         Callback::notification(|_, _: DidCloseTextDocumentParams| {
 
         })
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.dynamic_registration
     }
 }
 

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::Error;
 use std::marker::PhantomData;
 use std::ops::{Deref, DerefMut};
@@ -6,7 +7,7 @@ use jsonrpc::RpcError;
 pub use jsonrpc::ErrorCode;
 pub use transport::Transport;
 pub(crate) use jsonrpc::{Callback, EmptyParams, RpcConnection, CancelParams};
-pub(crate) use rpc::{Endpoint, EndpointOptions};
+pub(crate) use rpc::{Announcement, Endpoint, EndpointOptions};
 
 use crate::TypeProvider;
 use crate::lifecycle::LifecycleService;
@@ -44,8 +45,8 @@ mod lifecycle;
 ///    //Callbacks can be registered here via the `server.on_*` methods.
 ///    //Only features with a callback are announced to the client.
 ///    //Passing `None` removes a callback.
-///    //Callbacks can still be replaced after the server has been started,
-///    //but features can't be added or removed anymore.
+///    //This is also possible after the server has been started,
+///    //if the client supports dynamic registration.
 /// 
 ///     server.serve().unwrap();
 /// }
@@ -61,7 +62,6 @@ pub struct Server<T: TypeProvider> {
     pub(crate) window: WindowService<T>,
     pub(crate) text_document: TextDocumentService<T>,
     pub(crate) workspace: WorkspaceService<T>,
-    pub(crate) capabilities: ClientCapabilities,
 }
 
 /// This struct may be used to send notifications and requests to the client.
@@ -96,6 +96,9 @@ pub struct Connection<T: TypeProvider> {
     current_request: Option<MessageID>,
     initialized: bool,
     exited: bool,
+    pub(crate) capabilities: ClientCapabilities,
+    pub(crate) last_registration: u32,
+    pub(crate) rejected_registrations: HashSet<u32>,
     marker: PhantomData<T>
 }
 
@@ -111,8 +114,7 @@ impl<T: TypeProvider> Server<T> {
             lifecycle: Default::default(),
             window: Default::default(),
             text_document: Default::default(),
-            workspace: Default::default(),
-            capabilities: ClientCapabilities::default()
+            workspace: Default::default()
         }
     }
 
@@ -156,6 +158,9 @@ impl<T: TypeProvider> Connection<T> {
             current_request: None,
             initialized: false,
             exited: false,
+            capabilities: ClientCapabilities::default(),
+            last_registration: 0,
+            rejected_registrations: HashSet::new(),
             marker: PhantomData
         }
     }
@@ -200,6 +205,7 @@ impl<T: TypeProvider> Connection<T> {
     ///     let transport = Transport::stdio();
     ///     let mut server = Server::new(MyServerState, transport);
     ///     
+    ///     server.set_completion_trigger_character(Vec::new());
     ///     server.on_completion(Some(|server, _, _| {
     ///         let result = Vec::new();
     /// 

@@ -3,12 +3,14 @@
 //! # Usage
 //! Whenever a document is opened, [`Server::on_open`] is invoked.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use super::DocumentUri;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct DidOpenOptions;
 
 /// A document that has been opened.
@@ -36,6 +38,10 @@ impl EndpointOptions for DidOpenOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidOpenParams| ())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.dynamic_registration
     }
 }
 

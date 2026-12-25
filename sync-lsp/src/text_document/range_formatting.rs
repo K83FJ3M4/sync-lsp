@@ -4,6 +4,8 @@
 //! Via the [`Server::on_range_formatting`] callback a client is able to request the formatting
 //! of a specific range in a document.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -11,7 +13,7 @@ use super::formatting::FormattingOptions;
 use super::{TextDocumentIdentifer, TextEdit, Range};
 use serde::Deserialize;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct RangeFormattingOptions;
 
 #[derive(Deserialize)]
@@ -27,6 +29,10 @@ impl EndpointOptions for RangeFormattingOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentRangeFormattingParams| Vec::<TextEdit>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.range_formatting.dynamic_registration
     }
 }
 

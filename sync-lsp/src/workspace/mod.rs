@@ -3,6 +3,8 @@
 //! A workspace is a collection of files that belong to a certain project.
 //! The language server protocol usually operates on a workspace level.
 
+use serde::Deserialize;
+use crate::lifecycle::initialize::DynamicRegistration;
 use crate::{connection::{Callback, Endpoint, EndpointOptions}, Server, TypeProvider};
 use self::{did_change_configuration::DidChangeConfigurationOptions, did_change_watched_files::DidChangeWatchedFilesOptions, symbol::SymbolOptions, execute_command::ExecuteCommandOptions, apply_edit::ApplyEdit};
 
@@ -11,6 +13,14 @@ pub mod did_change_watched_files;
 pub mod symbol;
 pub mod execute_command;
 pub mod apply_edit;
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct WorkspaceClientCapabilities {
+    did_change_watched_files: DynamicRegistration,
+    symbol: DynamicRegistration,
+    execute_command: DynamicRegistration
+}
 
 /// This struct contains all workspace endpoints, which are mainly used to resolve callbacks.
 pub(crate) struct WorkspaceService<T: TypeProvider> {

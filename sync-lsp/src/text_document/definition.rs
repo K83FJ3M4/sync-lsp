@@ -4,12 +4,14 @@
 //! [`Server::on_definition`] is invoked, to compute the definition
 //! of a symbol at a given cursor position.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
 use super::{TextDocumentIdentifer, TextDocumentPositionParams, Location, Position};
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct DefinitionOptions;
 
 impl EndpointOptions for DefinitionOptions {
@@ -17,6 +19,10 @@ impl EndpointOptions for DefinitionOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| Vec::<Location>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.definition.dynamic_registration
     }
 }
 

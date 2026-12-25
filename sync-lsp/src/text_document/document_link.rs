@@ -6,6 +6,8 @@
 //! include the target of the link immediately. Instead [`Server::on_document_link_resolve`] can be used to
 //! compute it separately.
 
+use crate::connection::Announcement;
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -15,7 +17,7 @@ use super::{TextDocumentIdentifer, Range, DocumentUri};
 #[derive(Serialize, Clone, Default)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DocumentLinkOptions {
-    pub(crate) resolve_provider: bool
+    resolve_provider: bool
 }
 
 #[derive(Serialize, Clone, Default)]
@@ -44,10 +46,15 @@ impl EndpointOptions for DocumentLinkOptions {
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentLinkParams| Vec::<DocumentLink>::new())
     }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.document_link.dynamic_registration
+    }
 }
 
 impl EndpointOptions for DocumentLinkResolveOptions {
     const METHOD: &'static str = "documentLink/resolve";
+    const ANNOUNCEMENT: Announcement = Announcement::Never;
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, lens: DocumentLink| lens)
@@ -79,9 +86,11 @@ impl<T: TypeProvider> Server<T> {
     ///     * `return` - The resolved link.
 
     pub fn on_document_link_resolve(&mut self, callback: Option<fn(&mut Server<T>, DocumentLink) -> DocumentLink>) {
+        let resolve_provider = callback.is_some();
         self.text_document.resolve_document_link.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params| {
             callback(server, params)
         })));
+        self.text_document.document_link.update_options(&mut self.connection, |options| options.resolve_provider = resolve_provider);
     }
 }
 

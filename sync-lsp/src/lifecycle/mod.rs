@@ -6,12 +6,14 @@ pub(super) use self::initialize::Initialize;
 pub(super) use self::initialized::Initialized;
 pub(super) use self::shutdown::Shutdown;
 pub(super) use self::cancel::Cancel;
+use self::registration::{RegisterCapability, UnregisterCapability};
 
 pub(crate) mod initialize;
 mod initialized;
 mod shutdown;
 mod exit;
 mod cancel;
+mod registration;
 
 pub(super) struct LifecycleService<T: TypeProvider> {
     pub(super) initialize: Initialize<T>,
@@ -29,6 +31,8 @@ impl<T: TypeProvider> LifecycleService<T> {
             Shutdown::<T>::METHOD => Some(self.shutdown.callback()),
             Exit::<T>::METHOD => Some(self.exit.callback()),
             Cancel::<T>::METHOD => Some(self.cancel.callback()),
+            RegisterCapability::METHOD => Some(RegisterCapability::callback()),
+            UnregisterCapability::METHOD => Some(UnregisterCapability::callback()),
             _ => None
         }
     }

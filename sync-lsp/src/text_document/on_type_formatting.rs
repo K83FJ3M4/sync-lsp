@@ -2,9 +2,10 @@
 //! 
 //! # Usage
 //! Whenever a character is typed, [`Server::on_type_formatting`] is invoked. This could for
-//! example be used to fix indentation after a bracket was typed. Additionally, [`Server::set_on_type_formatting_first_trigger_character`]
-//! and [`Server::set_on_type_formatting_more_trigger_characters`] can be used to set the characters that trigger formatting.
+//! example be used to fix indentation after a bracket was typed. The characters that
+//! trigger formatting are set via [`Server::set_on_type_formatting_trigger_characters`].
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -35,6 +36,14 @@ impl EndpointOptions for DocumentOnTypeFormattingOptions {
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: DocumentOnTypeFormattingParams| Vec::<TextEdit>::new())
     }
+
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        None
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.on_type_formatting.dynamic_registration
+    }
 }
 
 impl<T: TypeProvider> Server<T> {
@@ -48,6 +57,8 @@ impl<T: TypeProvider> Server<T> {
     ///     * `position` - The [`Position`] of the cursor.
     ///     * `options` - The [`FormattingOptions`] that specify how the document should be formatted.
     ///     * `return` - A list of edits to apply to the document.
+    /// 
+    /// This requires [`Server::set_on_type_formatting_trigger_characters`] to be called first.
 
 
     pub fn on_type_formatting(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position, String, FormattingOptions) -> Vec<TextEdit>>) {
@@ -56,21 +67,16 @@ impl<T: TypeProvider> Server<T> {
         })))
     }
     
-    /// Sets the first trigger character that triggers [on type formatting](self).
+    /// Sets the characters that trigger [on type formatting](self).
     /// 
     /// # Argument
-    /// * `value` - The first trigger character that triggers formatting.
+    /// * `first` - The first character that triggers formatting.
+    /// * `more` - Additional characters that trigger formatting.
 
-    pub fn set_on_type_formatting_first_trigger_character(&mut self, value: String) {
-        self.text_document.on_type_formatting.options_mut().first_trigger_character = value;
-    }
-
-    /// Sets the additional characters that trigger [on type formatting](self).
-    ///     
-    /// # Argument
-    /// * `value` - Additional characters that trigger formatting.
-
-    pub fn set_on_type_formatting_more_trigger_characters(&mut self, value: Vec<String>) {
-        self.text_document.on_type_formatting.options_mut().more_trigger_character = value;
+    pub fn set_on_type_formatting_trigger_characters(&mut self, first: String, more: Vec<String>) {
+        self.text_document.on_type_formatting.set_options(&mut self.connection, DocumentOnTypeFormattingOptions {
+            first_trigger_character: first,
+            more_trigger_character: more
+        });
     }
 }

@@ -4,13 +4,15 @@
 //! Whenever a document is about to be saved, [`Server::on_will_save`] is called
 //! to notify the server.
 
+use crate::lifecycle::initialize::ClientCapabilities;
+use serde::Serialize;
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
 use serde_repr::Deserialize_repr;
 use super::TextDocumentIdentifer;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct WillSaveOptions;
 
 /// The reason why a text document is saved.
@@ -34,6 +36,10 @@ impl EndpointOptions for WillSaveOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: WillSaveTextDocumentParams| ())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.dynamic_registration
     }
 }
 

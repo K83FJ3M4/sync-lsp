@@ -5,6 +5,7 @@
 //! Additionally, the specific characters that trigger signature help can be set via
 //! [`Server::set_signature_help_trigger_characters`].
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -55,6 +56,14 @@ impl EndpointOptions for SignatureHelpOptions {
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| SignatureHelp::default())
     }
+
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        None
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.signature_help.dynamic_registration
+    }
 }
 
 impl<T: TypeProvider> Server<T> {
@@ -67,6 +76,8 @@ impl<T: TypeProvider> Server<T> {
     ///     * The [`TextDocumentIdentifer`] of the target document.
     ///     * The [`Position`] of the cursor.
     ///     * `return` - The signature help to display.
+    /// 
+    /// This requires [`Server::set_signature_help_trigger_characters`] to be called first.
 
     pub fn on_signature_help(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Position) -> SignatureHelp>) {
         self.text_document.signature_help.set_callback(&mut self.connection, callback.map(|callback| Callback::request(move |server, params: TextDocumentPositionParams| {
@@ -80,6 +91,6 @@ impl<T: TypeProvider> Server<T> {
     /// * `value` - The characters that trigger signature help.
 
     pub fn set_signature_help_trigger_characters(&mut self, value: Vec<String>) {
-        self.text_document.signature_help.options_mut().trigger_characters = value;
+        self.text_document.signature_help.set_options(&mut self.connection, SignatureHelpOptions { trigger_characters: value });
     }
 }

@@ -5,6 +5,7 @@
 //! references or important parts of the document via [`Server::on_document_highlight`]. For example, if the user selects a
 //! break statement, the loop it breaks could be highlighted.
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::TypeProvider;
 use crate::{Server, connection::EndpointOptions};
 use crate::connection::Callback;
@@ -12,7 +13,7 @@ use super::{TextDocumentIdentifer, Position, Range, TextDocumentPositionParams};
 use serde::Serialize;
 use serde_repr::Serialize_repr;
 
-#[derive(Default, Clone)]
+#[derive(Serialize, Default, Clone)]
 pub(crate) struct DocumentHighlightOptions;
 
 /// A highlighted region of a document.
@@ -42,6 +43,10 @@ impl EndpointOptions for DocumentHighlightOptions {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::request(|_, _: TextDocumentPositionParams| Vec::<DocumentHighlight>::new())
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.document_highlight.dynamic_registration
     }
 }
 

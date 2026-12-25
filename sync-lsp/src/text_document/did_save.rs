@@ -6,6 +6,7 @@
 //! file on save.
 
 
+use crate::lifecycle::initialize::ClientCapabilities;
 use crate::{Server, TypeProvider};
 use crate::connection::{Callback, EndpointOptions};
 use serde::Deserialize;
@@ -32,6 +33,14 @@ impl EndpointOptions for DidSaveOptions {
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>> {
         Callback::notification(|_, _: DidSaveTextDocumentParams| ())
     }
+
+    fn initial_options<T: TypeProvider>() -> Option<Self> {
+        None
+    }
+
+    fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.dynamic_registration
+    }
 }
 
 impl<T: TypeProvider> Server<T> {
@@ -43,6 +52,8 @@ impl<T: TypeProvider> Server<T> {
     ///     * The server instance receiving the response.
     ///     * The [`TextDocumentIdentifer`] of the saved document.
     ///     * The content of the file, if enabled via [`Server::set_save_include_text`].
+    /// 
+    /// This requires [`Server::set_save_include_text`] to be called first.
 
     pub fn on_save(&mut self, callback: Option<fn(&mut Server<T>, TextDocumentIdentifer, Option<String>)>) {
         self.text_document.did_save.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: DidSaveTextDocumentParams| {
@@ -56,6 +67,6 @@ impl<T: TypeProvider> Server<T> {
     /// * `value` - If `true`, the content of the file will be included in the callback.
 
     pub fn set_save_include_text(&mut self, value: bool) {
-        self.text_document.did_save.options_mut().include_text = value;
+        self.text_document.did_save.set_options(&mut self.connection, DidSaveOptions { include_text: value });
     }
 }
