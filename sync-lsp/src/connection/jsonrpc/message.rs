@@ -164,10 +164,11 @@ impl<'a> Visitor<'a> for MessageVisitor {
             return Err(SerdeError::missing_field("jsonrpc"))
         };
 
-        if let Some(params) = params {
+        if method.is_some() || params.is_some() {
             let fields = &["jsonrpc", "id", "method", "params"];
             
             let Some(method) = method else { return Err(SerdeError::missing_field("method")) };
+            let params = params.unwrap_or(Value::Null);
             if error.is_some() { return Err(SerdeError::unknown_field("error", fields)) }
             if result.is_some() { return Err(SerdeError::unknown_field("result", fields)) }
 
