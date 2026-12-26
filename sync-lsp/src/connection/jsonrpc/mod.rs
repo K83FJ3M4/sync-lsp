@@ -201,9 +201,29 @@ pub(super) mod RpcConnectionImpl {
                 Ok(message) => return Some(message),
                 Err(err) => {
                     error!("Failed to parse message: {}", err);
+                    reject(connection, buffer.as_slice(), err.to_string());
                 }
             }
         }
+    }
+
+    fn reject(connection: &mut impl RpcConnection, buffer: &[u8], message: String) {
+        let (id, code) = match from_slice::<Value>(buffer) {
+            Err(_) => (MessageID::Null, ErrorCode::ParseError),
+            Ok(value) if value.get("result").or(value.get("error")).is_some() => return,
+            Ok(value) => (
+                value.get("id")
+                    .and_then(|id| from_value(id.clone()).ok())
+                    .unwrap_or(MessageID::Null),
+                ErrorCode::InvalidRequest
+            )
+        };
+
+        send(connection, Message::Error {
+            jsonrpc: Version::Current,
+            id,
+            error: RpcError { code, message }
+        });
     }
 
     fn send(connection: &mut impl RpcConnection, message: Message) -> bool {

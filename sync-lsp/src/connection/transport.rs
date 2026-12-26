@@ -209,10 +209,15 @@ impl Transport {
 
     pub(crate) fn send(&mut self, message: String) {
         if self.error().is_some() { return }
-        *self.error() = write!(self.raw.output(), "Content-Length: {}\r\n", message.len())
-            .or(write!(self.raw.output(), "Content-Type: {}\r\n", "application/vscode-jsonrpc; charset=utf-8"))
-            .or(write!(self.raw.output(), "\r\n{message}"))
-            .or(self.raw.output().flush()).err();
+        *self.error() = self.try_send(message).err();
+    }
+
+    fn try_send(&mut self, message: String) -> Result<(), Error> {
+        let output = self.raw.output();
+        write!(output, "Content-Length: {}\r\n", message.len())?;
+        write!(output, "Content-Type: application/vscode-jsonrpc; charset=utf-8\r\n")?;
+        write!(output, "\r\n{message}")?;
+        output.flush()
     }
 
     pub(crate) fn recv(&mut self) -> Option<Vec<u8>> {
@@ -280,7 +285,7 @@ impl Transport {
                         }
                     ),
                     Some(("Content-Type", value)) => {
-                        if value != "application/vscode-jsonrpc; charset=utf-8" {
+                        if !matches!(value, "application/vscode-jsonrpc; charset=utf-8" | "application/vscode-jsonrpc; charset=utf8") {
                             error!("Invalid Content-Type: {value}");
                             continue
                         }

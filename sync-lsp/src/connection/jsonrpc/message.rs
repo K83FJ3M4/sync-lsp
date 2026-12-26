@@ -1,13 +1,13 @@
 use serde_repr::{Deserialize_repr, Serialize_repr};
 use std::fmt::{Formatter, Result as FmtResult};
-use serde::de::{Visitor, MapAccess, Deserializer, Error as SerdeError};
+use serde::de::{IgnoredAny, Visitor, MapAccess, Deserializer, Error as SerdeError};
 use serde::{Serialize, Deserialize};
 use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Hash, PartialEq, Eq)]
 #[serde(untagged)]
 pub(crate) enum MessageID {
-    Integer(u64),
+    Integer(i64),
     String(String),
     Null
 }
@@ -94,7 +94,9 @@ enum MessageField {
     Method,
     Params,
     Result,
-    Error
+    Error,
+    #[serde(other)]
+    Unknown
 }
 
 impl<'a> Deserialize<'a> for Message where  {
@@ -107,7 +109,7 @@ impl<'a> Visitor<'a> for MessageVisitor {
     type Value = Message;
 
     fn expecting(&self, formatter: &mut Formatter) -> FmtResult {
-        formatter.write_str("Hello world")
+        formatter.write_str("a JSON-RPC message")
     }
 
     fn visit_map<A: MapAccess<'a>>(self, mut map: A) -> Result<Self::Value, A::Error> {
@@ -156,6 +158,9 @@ impl<'a> Visitor<'a> for MessageVisitor {
                         return Err(SerdeError::duplicate_field("error"))
                     }
                     error = Some(map.next_value()?)
+                }
+                MessageField::Unknown => {
+                    map.next_value::<IgnoredAny>()?;
                 }
             }
         }
