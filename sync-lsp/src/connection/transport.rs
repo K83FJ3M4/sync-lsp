@@ -1,38 +1,15 @@
-use std::{io::{
-    BufRead,
-    Write,
-    StdinLock,
-    StdoutLock,
-    Error,
-    ErrorKind,
-    stdin,
-    stdout, BufReader
-}, net::{ToSocketAddrs, TcpListener}};
-
-#[cfg(feature = "mio")]
-use std::time::Duration;
-
-#[cfg(feature = "mio")]
-use mio::net::TcpStream;
-#[cfg(not(feature = "mio"))]
-use std::net::TcpStream;
-
-#[cfg(feature = "mio")]
-use mio::{
-    Events,
-    Poll,
-    Token,
-    Interest
-};
-
-#[cfg(unix)]
-#[cfg(feature = "mio")]
-use mio::unix::SourceFd;
+use std::collections::VecDeque;
+use std::io::{BufRead, BufReader, Error, ErrorKind, Write, stdin, stdout};
+use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
+use std::thread::Builder;
 
 use log::{
     warn,
     error
 };
+
+const QUEUE_SIZE: usize = 1024;
 
 /// The transport defines how data is sent and received from the client.
 /// 
@@ -40,69 +17,60 @@ use log::{
 /// tcp and custom transports are also supported.
 /// All errors that occur during sending and receiving will cause the
 /// [Server::serve](crate::Server::serve) method to immediately return with an error variant.
+/// 
+/// Messages are read on a separate thread, which is started by [Server::serve](crate::Server::serve).
+/// All callbacks still run on the thread that called it.
 pub struct Transport {
-    raw: RawTransport,
-    error: Option<Error>,
-    #[cfg(feature = "mio")]
-    poll: Option<Poll>,
-    #[cfg(feature = "mio")]
-    events: Events,
-    buffer: Vec<Vec<u8>>
+    reader: Option<Reader>,
+    output: Box<dyn Write>,
+    messages: Receiver<Result<Vec<u8>, Error>>,
+    pending: VecDeque<Result<Vec<u8>, Error>>,
+    error: Option<Error>
 }
 
-enum RawTransport {
-    Stdio {
-        input: StdinLock<'static>,
-        output: StdoutLock<'static>,
-    },
-    Tpc {
-        input: BufReader<TcpStream>,
-        output: TcpStream
-    },
-    Custom {
-        input: Box<dyn BufRead>,
-        output: Box<dyn Write>
+struct Reader {
+    input: Box<dyn BufRead + Send>,
+    sender: SyncSender<Result<Vec<u8>, Error>>
+}
+
+struct TcpOutput(TcpStream);
+
+impl Write for TcpOutput {
+    fn write(&mut self, buffer: &[u8]) -> Result<usize, Error> {
+        self.0.write(buffer)
+    }
+
+    fn flush(&mut self) -> Result<(), Error> {
+        self.0.flush()
     }
 }
 
-impl RawTransport {
-    fn input(&mut self) -> &mut dyn BufRead {
-        match self {
-            Self::Stdio { input, .. } => input,
-            Self::Tpc { input, .. } => input,
-            Self::Custom { input, .. } => input
-        }
-    }
-
-    fn output(&mut self) -> &mut dyn Write {
-        match self {
-            Self::Stdio { output, .. } => output,
-            Self::Tpc { output, .. } => output,
-            Self::Custom { output, .. } => output
-        }
+// The reader thread owns a second handle, which would otherwise keep the connection open
+impl Drop for TcpOutput {
+    fn drop(&mut self) {
+        self.0.shutdown(Shutdown::Both).ok();
     }
 }
 
 impl Transport {
 
     /// Creates a new transport from the given input and output streams.
-    /// This transport will not support polling and therefore will not be able to
-    /// support request cancellation.
     /// 
     /// # Arguments
-    /// * `input` - The input stream to read from.
-    pub fn custom(input: impl BufRead + 'static, output: impl Write + 'static) -> Transport {
+    /// * `input` - The input stream to read from. It is moved to a separate thread.
+    /// * `output` - The output stream to write to.
+    pub fn custom(input: impl BufRead + Send + 'static, output: impl Write + 'static) -> Transport {
+        let (sender, messages) = sync_channel(QUEUE_SIZE);
+
         Transport {
-            raw: RawTransport::Custom {
+            reader: Some(Reader {
                 input: Box::new(input),
-                output: Box::new(output)
-            },
-            error: None,
-            #[cfg(feature = "mio")]
-            events: Events::with_capacity(1),
-            buffer: Vec::new(),
-            #[cfg(feature = "mio")]
-            poll: None
+                sender
+            }),
+            output: Box::new(output),
+            messages,
+            pending: VecDeque::new(),
+            error: None
         }
     }
 
@@ -110,164 +78,88 @@ impl Transport {
     /// 
     /// # Argument
     /// * `addr` - The address to connect to.
-    #[cfg(not(feature = "mio"))]
     pub fn tcp<T: ToSocketAddrs>(addr: T) -> Result<Transport, Error> {
         let listener = TcpListener::bind(addr)?;
         let (output, ..) = listener.accept()?;
         let input = output.try_clone()?;
-        let input = BufReader::new(input);
 
-        Ok(Transport {
-            raw: RawTransport::Tpc {
-                output,
-                input
-            },
-            error: None,
-            buffer: Vec::new(),
-        })
+        Ok(Transport::custom(BufReader::new(input), TcpOutput(output)))
     }
 
-    /// Opens a tcp connection to the given address and returns a transport.
-    /// 
-    /// # Argument
-    /// * `addr` - The address to connect to.
-    #[cfg(feature = "mio")]
-    pub fn tcp<T: ToSocketAddrs>(addr: T) -> Result<Transport, Error> {
-        let mut poll = Poll::new().ok();
-        let listener = TcpListener::bind(addr)?;
-        let (output, ..) = listener.accept()?;
-        let input = output.try_clone()?;
-        let mut input = TcpStream::from_std(input);
-
-        if let Some(poll) = poll.as_mut() {
-            poll.registry().register(
-                &mut input,
-                Token(0),
-                Interest::READABLE
-            ).ok();
-        }
-
-        let input = BufReader::new(input);
-        let output = TcpStream::from_std(output);
-
-        Ok(Transport {
-            raw: RawTransport::Tpc {
-                output,
-                input
-            },
-            error: None,
-            events: Events::with_capacity(1),
-            buffer: Vec::new(),
-            poll
-        })
-    }
-
-    /// Locks the standard input and output streams and returns a transport.
-    #[cfg(not(feature = "mio"))]
+    /// Uses the standard input and output streams and returns a transport.
+    /// The output stream is locked as long as the transport exists.
     pub fn stdio() -> Transport {
-        Transport {
-            raw: RawTransport::Stdio {
-                output: stdout().lock(),
-                input: stdin().lock()
-            },
-            error: None,
-            buffer: Vec::new(),
-        }
-    }
-
-    /// Locks the standard input and output streams and returns a transport.
-    #[cfg(feature = "mio")]
-    pub fn stdio() -> Transport {
-        let poll = Poll::new().ok();
-        let input = stdin().lock();
-
-        #[cfg(unix)]
-        if let Some(poll) = poll.as_ref() {
-            use std::os::fd::AsRawFd;
-            poll.registry().register(
-                &mut SourceFd(&input.as_raw_fd()),
-                Token(0),
-                Interest::READABLE
-            ).ok();
-        }
-        
-        Transport {
-            raw: RawTransport::Stdio {
-                output: stdout().lock(),
-                input
-            },
-            error: None,
-            events: Events::with_capacity(1),
-            buffer: Vec::new(),
-            poll
-        }
+        Transport::custom(BufReader::new(stdin()), stdout().lock())
     }
 
     pub(crate) fn error(&mut self) -> &mut Option<Error> {
         &mut self.error
     }
 
+    pub(crate) fn start(&mut self) {
+        let Some(reader) = self.reader.take() else { return };
+        let thread = Builder::new()
+            .name("sync-lsp reader".to_string())
+            .spawn(move || reader.run());
+
+        if let Err(error) = thread {
+            self.error = Some(error);
+        }
+    }
+
     pub(crate) fn send(&mut self, message: String) {
-        if self.error().is_some() { return }
-        *self.error() = self.try_send(message).err();
+        if self.error.is_some() { return }
+        self.error = self.try_send(message).err();
     }
 
     fn try_send(&mut self, message: String) -> Result<(), Error> {
-        let output = self.raw.output();
-        write!(output, "Content-Length: {}\r\n", message.len())?;
-        write!(output, "Content-Type: application/vscode-jsonrpc; charset=utf-8\r\n")?;
-        write!(output, "\r\n{message}")?;
-        output.flush()
+        write!(self.output, "Content-Length: {}\r\n", message.len())?;
+        write!(self.output, "Content-Type: application/vscode-jsonrpc; charset=utf-8\r\n")?;
+        write!(self.output, "\r\n{message}")?;
+        self.output.flush()
     }
 
     pub(crate) fn recv(&mut self) -> Option<Vec<u8>> {
-        if let Some(data) = self.buffer.pop() {
-            return Some(data)
-        }
+        if self.error.is_some() { return None }
 
-        if self.error().is_some() { return None }
-        match self.try_recv() {
+        let message = self.pending.pop_front()
+            .or_else(|| self.messages.recv().ok())
+            .unwrap_or_else(|| Err(ErrorKind::UnexpectedEof.into()));
+
+        match message {
             Ok(message) => Some(message),
             Err(error) => {
-                *self.error() = Some(error);
+                self.error = Some(error);
                 None
             }
         }
     }
 
+    /// Returns the next message that hasn't been peeked yet, without waiting for it.
+    /// It will still be returned by [`Transport::recv`] later on.
+    pub(crate) fn peek(&mut self) -> Option<&[u8]> {
+        if self.pending.len() >= QUEUE_SIZE { return None }
 
-    pub(crate) fn peek(&mut self) -> Option<Vec<u8>> {
-        if self.poll() && self.buffer.len() < 10192 {
-            let data = self.recv();
-            if let Some(data) = data.clone() {
-                self.buffer.push(data)
-            }
-            data
-        } else {
-            None
+        self.pending.push_back(self.messages.try_recv().ok()?);
+        self.pending.back()?.as_deref().ok()
+    }
+}
+
+impl Reader {
+    fn run(mut self) {
+        loop {
+            let message = self.read();
+            let failed = message.is_err();
+            if self.sender.send(message).is_err() || failed { break }
         }
     }
 
-    #[cfg(feature = "mio")]
-    fn poll(&mut self) -> bool {
-        self.events.clear();
-        if let Some(poll) = self.poll.as_mut() {
-            poll.poll(&mut self.events, Some(Duration::from_millis(1))).ok();
-        }
-        !self.events.is_empty()
-    }
-
-    #[cfg(not(feature = "mio"))]
-    fn poll(&mut self) -> bool {
-        false
-    }
-
-    fn try_recv(&mut self) -> Result<Vec<u8>, Error> {
+    fn read(&mut self) -> Result<Vec<u8>, Error> {
         loop {
             let mut content_length: Option<usize> = None;
             let mut complete = false;
     
-            for line in self.raw.input().lines() {
+            for line in self.input.as_mut().lines() {
 
                 let line = line?;
                 if line.is_empty() {
@@ -303,12 +195,7 @@ impl Transport {
             };
 
             let mut buffer = vec![0; content_length];
-
-            self.raw.input()
-                .read_exact(&mut buffer)?;
-
-            //eprintln!("Received: {message}", message = String::from_utf8_lossy(&buffer));
-
+            self.input.read_exact(&mut buffer)?;
             return Ok(buffer)
         }
     }

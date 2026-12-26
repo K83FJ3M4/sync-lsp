@@ -81,9 +81,3 @@ impl MyServerState {
     }
 }
 ```
-
-## Feature Flags
-
-| Flag | Description |
-|------|-------------|
-| `mio` | The [mio](https://github.com/tokio-rs/mio) crate will be used to poll for messages and therefore enable request cancellation support. Without this flag the `Connection::cancelled` method is still available, but will always return false. |

@@ -128,6 +128,8 @@ pub(super) mod RpcConnectionImpl {
             set_max_level(LevelFilter::Info);
         }
 
+        server.connection().transport().start();
+
         while let Some(message) = recv(server.connection()) {
             handle(&mut server, message);
             while let Ok((level, message)) = receiver.try_recv() {
@@ -144,11 +146,13 @@ pub(super) mod RpcConnectionImpl {
     }
 
     pub(super) fn peek_notification<T: DeserializeOwned>(connection: &mut impl RpcConnection, target: &str) -> Option<T> {
-        let data = connection.transport().peek()?;
-        let message = from_slice(data.as_slice()).ok()?;
-        let Message::Notification { method, params, .. } = message else { return None };
-        if method != target { return None };
-        from_value(params).ok()
+        while let Some(data) = connection.transport().peek() {
+            let Ok(Message::Notification { method, params, .. }) = from_slice(data) else { continue };
+            if method != target { continue }
+            if let Ok(params) = from_value(params) { return Some(params) }
+        }
+
+        None
     }
 
     pub(super) fn notify(connection: &mut impl RpcConnection, method: &str, params: impl Serialize) {

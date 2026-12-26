@@ -2,7 +2,7 @@ use crate::TypeProvider;
 use crate::lifecycle::initialize::{InitializeParams, InitializeResult, ServerCapabilities};
 use crate::lifecycle::{LifecycleService, Initialized, Initialize, Shutdown, Exit, Cancel};
 use crate::text_document::{TextDocumentSyncKind, TextDocumentSyncOptions};
-use super::{ErrorCode, Server};
+use super::{CancelParams, ErrorCode, Server};
 use serde_json::from_value;
 use log::error;
 use std::io::Error;
@@ -14,7 +14,7 @@ impl<T: TypeProvider> Default for LifecycleService<T> {
             initialized: Initialized(initialized_error),
             shutdown: Shutdown(shutdown_error),
             exit: Exit(exit_error),
-            cancel: Cancel(|_| ())
+            cancel: Cancel(cancel)
         }
     }
 }
@@ -85,6 +85,10 @@ fn initialized(server: &mut Server<impl TypeProvider>) {
 fn shutdown(server: &mut Server<impl TypeProvider>) {
     server.lifecycle.shutdown = Shutdown(shutdown_error);
     server.lifecycle.exit = Exit(exit);
+}
+
+fn cancel(server: &mut Server<impl TypeProvider>, params: CancelParams) {
+    server.connection.cancelled_requests.remove(&params.id);
 }
 
 fn exit(server: &mut Server<impl TypeProvider>) {

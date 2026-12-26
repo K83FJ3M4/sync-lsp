@@ -94,6 +94,7 @@ pub struct Connection<T: TypeProvider> {
     transport: Transport,
     error: Option<RpcError>,
     current_request: Option<MessageID>,
+    cancelled_requests: HashSet<MessageID>,
     initialized: bool,
     exited: bool,
     last_request: u64,
@@ -157,6 +158,7 @@ impl<T: TypeProvider> Connection<T> {
             transport,
             error: None,
             current_request: None,
+            cancelled_requests: HashSet::new(),
             initialized: false,
             exited: false,
             last_request: 0,
@@ -227,15 +229,17 @@ impl<T: TypeProvider> Connection<T> {
     pub fn cancelled(&mut self) -> bool {
         let Some(id) = self.current_request.clone() else { return false; };
         while let Some(params) = self.peek_notification::<CancelParams>("$/cancelRequest") {
-            if params.id == id {
-                self.current_request = self.error(
-                    ErrorCode::RequestCancelled,
-                    "Request cancelled".to_string()
-                );
-                return true;
-            }
+            self.cancelled_requests.insert(params.id);
         }
-        false
+
+        let cancelled = self.cancelled_requests.contains(&id);
+        if cancelled {
+            self.error::<()>(
+                ErrorCode::RequestCancelled,
+                "Request cancelled".to_string()
+            );
+        }
+        cancelled
     }
 }
 
