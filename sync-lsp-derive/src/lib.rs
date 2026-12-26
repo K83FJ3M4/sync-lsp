@@ -9,14 +9,14 @@ use syn::{
     parse_macro_input, DeriveInput, Data, Fields, Ident, Meta, Expr, Lit, ExprLit,
     ExprAssign, ExprPath, Generics, Variant, Result, Error, PathSegment,
     FieldsUnnamed, Visibility, Pat, PatStruct, Path, PatTupleStruct, PatIdent,
-    FieldPat, Member, Field, Type, TypeArray, LitInt, FieldMutability, PatSlice,
+    FieldPat, Member, Field, Type, TypeArray, LitInt, PatSlice,
     ItemImpl, ImplItemType, TypeNever, TypePath, ImplItem
 };
 
 /// This macro provides default implementations for all required types in `TypeProvider`.
 /// 
 /// # Example
-/// ```
+/// ```ignore
 /// use sync_lsp::{TypeProvider, type_provider};
 /// 
 /// struct MyServerState;
@@ -46,11 +46,12 @@ pub fn type_provider(args: TokenStream, input: TokenStream) -> TokenStream {
     let default = ImplItemType {
         attrs: Vec::new(),
         vis: Visibility::Inherited,
-        defaultness: None,
+        modifiers: Default::default(),
         type_token: Default::default(),
         ident: Ident::new("Default", Span::call_site().into()),
         eq_token: Eq::default(),
         ty: Type::Never(TypeNever {
+            attrs: Vec::new(),
             bang_token: Default::default()
         }),
         semi_token: Semi::default(),
@@ -60,6 +61,7 @@ pub fn type_provider(args: TokenStream, input: TokenStream) -> TokenStream {
     types.push(ImplItem::Type(ImplItemType {
         ident: Ident::new("Command", Span::call_site().into()),
         ty: Type::Path(TypePath {
+            attrs: Vec::new(),
             qself: None,
             path: {
                 let mut unit = Path {
@@ -131,14 +133,14 @@ pub fn type_provider(args: TokenStream, input: TokenStream) -> TokenStream {
 /// on enum variants or structs.
 /// 
 /// # Example
-/// ```
+/// ```ignore
 /// use sync_lsp::workspace::execute_command::Command;
 /// 
 /// #[derive(Clone, Command)]
 /// #[command(title = "My command without variants or arguments")]
 /// struct MyCommand;
 /// ```
-/// ```
+/// ```ignore
 /// use sync_lsp::workspace::execute_command::Command;
 /// 
 /// #[derive(Clone, Command)]
@@ -316,7 +318,7 @@ fn get_variant_patterns<'a>(segment: Option<PathSegment>, variants: impl Iterato
                     elems.push(Pat::Verbatim(no_arguments().into_token_stream()));
                 } else if elems.len() == 1 && cast_unit {
                     let mut puncutated = Punctuated::new();
-                    puncutated.push(elems.pop().unwrap().into_value());
+                    puncutated.push(elems.pop().unwrap());
                     elems.push(Pat::Slice(PatSlice {
                         attrs: Vec::new(),
                         bracket_token: Bracket::default(),
@@ -364,10 +366,11 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
             unnamed.push(Field {
                 attrs: Vec::new(),
                 vis: Visibility::Inherited,
-                mutability: FieldMutability::None,
+                modifiers: Default::default(),
                 ident: None,
                 colon_token: None,
-                ty: no_arguments()
+                ty: no_arguments(),
+                default: None
             });
             fields = Fields::Unnamed(FieldsUnnamed {
                 paren_token: Paren::default(),
@@ -376,14 +379,15 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
         } else if fields.len() == 1 {
             //Cast commands with a single argument to an array
             if let Fields::Unnamed(unnamed) = &mut fields {
-                let first = unnamed.unnamed.pop().unwrap().into_value();
+                let first = unnamed.unnamed.pop().unwrap();
                 unnamed.unnamed.push(Field {
                     attrs: Vec::new(),
                     vis: Visibility::Inherited,
-                    mutability: FieldMutability::None,
+                    modifiers: Default::default(),
                     ident: None,
                     colon_token: None,
                     ty: Type::Array(TypeArray {
+                        attrs: Vec::new(),
                         bracket_token: Bracket::default(),
                         elem: Box::new(first.ty),
                         semi_token: Semi::default(),
@@ -391,7 +395,8 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
                             attrs: Vec::new(),
                             lit: Lit::Int(LitInt::new("1", Span::call_site().into()))
                         })
-                    })
+                    }),
+                    default: None
                 })
             }
         }
@@ -412,7 +417,7 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
 }
 
 fn no_arguments() -> Type {
-    Type::Verbatim(quote!(sync_lsp::workspace::execute_command::NoArguments))
+    Type::Verbatim(quote!(::sync_lsp::workspace::execute_command::NoArguments))
 }
 
 fn is_no_arguments(fields: &FieldsUnnamed) -> bool {

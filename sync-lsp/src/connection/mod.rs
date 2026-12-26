@@ -28,7 +28,7 @@ mod lifecycle;
 /// to the client and all callbacks for the different endpoints.
 /// 
 /// # Example
-/// ```
+/// ```no_run
 /// use sync_lsp::{Transport, TypeProvider, Server};
 /// 
 /// // For this example, we don't need any state.
@@ -71,13 +71,13 @@ pub struct Server<T: TypeProvider> {
 /// * By referencing the `connection` field of the [`Server`] struct.
 /// 
 /// # Example
-/// ```
+/// ```no_run
 /// use sync_lsp::{Transport, TypeProvider, Server};
 /// 
 /// // For this example, we don't need any state.
 /// struct MyServerState;
 /// 
-// This macro provides default implementations for all required types.
+/// // This macro provides default implementations for all required types.
 /// #[sync_lsp::type_provider]
 /// impl TypeProvider for MyServerState {}
 /// 
@@ -224,12 +224,18 @@ impl<T: TypeProvider> Connection<T> {
     /// returns a default value of the type `R`, which makes it possible
     /// to write
     /// ```
-    /// return self.error(ErrorCode::InvalidParams, "Test Error".to_string());
+    /// # use sync_lsp::{Server, TypeProvider, ErrorCode, text_document::hover::Hover};
+    /// # fn on_hover<T: TypeProvider>(server: &mut Server<T>) -> Hover {
+    /// return server.connection.error(ErrorCode::InvalidParams, "Test Error".to_string());
+    /// # }
     /// ```
     /// instead of
     /// ```
-    /// self.error(ErrorCode::InvalidParams, "Test Error".to_string());
-    /// return SomeType::default();
+    /// # use sync_lsp::{Server, TypeProvider, ErrorCode, text_document::hover::Hover};
+    /// # fn on_hover<T: TypeProvider>(server: &mut Server<T>) -> Hover {
+    /// server.connection.error::<()>(ErrorCode::InvalidParams, "Test Error".to_string());
+    /// return Hover::default();
+    /// # }
     /// ```
     pub fn error<R: Default>(&mut self, code: ErrorCode, message: String) -> R {
         self.error = Some(RpcError {
@@ -247,7 +253,7 @@ impl<T: TypeProvider> Connection<T> {
     /// Inside of [`Server::on_idle`] this returns `true` as soon as a new message is waiting.
     /// 
     /// # Example
-    /// ```
+    /// ```no_run
     /// use sync_lsp::{Transport, TypeProvider, Server, text_document::completion::CompletionList};
     /// 
     /// // For this example, we don't need any state.

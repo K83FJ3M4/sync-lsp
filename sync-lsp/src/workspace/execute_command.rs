@@ -6,10 +6,10 @@
 //! can be executed by the server via [`Server::on_execute_command`].
 //! 
 //! # Example
-//! ```
+//! ```no_run
 //!use sync_lsp::text_document::{Range, Position};
 //!use sync_lsp::text_document::code_lens::CodeLens;
-//!use sync_lsp::{Transport, TypeProvider, Server, UnitType};
+//!use sync_lsp::{Transport, TypeProvider, Server};
 //!use sync_lsp::workspace::execute_command::Command;
 //!use log::info;
 //!
@@ -48,8 +48,8 @@
 //!                },
 //!                // This command will be executed when the user clicks on the code lens.
 //!                command: Some(MyCommand::MyCommandWithArguments(1)),
-//!                // Since we didn't override TypeProvider::CodeLensData, we have to use UnitType here.
-//!                data: UnitType
+//!                // Since we didn't override TypeProvider::CodeLensData, its type is Option<()>.
+//!                data: None
 //!            }
 //!        ]
 //!    }));

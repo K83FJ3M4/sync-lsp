@@ -6,7 +6,7 @@ For running this example in VSCode, you can use the [vscode example extension](.
 ## Build
 
 Building this crate will output a binary file, which uses stdio to communicate with the LSP client.
-It doesn't take any arguments and requires a extension if used with most editors.
+It doesn't take any arguments and requires an extension if used with most editors.
 
 ```bash
 cargo build

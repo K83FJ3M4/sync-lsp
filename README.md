@@ -8,15 +8,15 @@
 Sync Lsp is a synchronous [lsp](https://microsoft.github.io/language-server-protocol/) implementation for language servers.
 These are the main features of this library:
 
-- **Automation**: Sync Lsp handles registration and unregistration aswell as capabilitie negotiations by itself. Ontop of that none of the lifecycle messages are exposed to users of this library.
+- **Automation**: Sync Lsp handles registration and unregistration as well as capability negotiation by itself. On top of that, none of the lifecycle messages are exposed to users of this library.
 
-- **Compatability**: Capability handling is also done internally. This means that the user of this library does not have to worry about checking if a client supports a certain feature or not. If it matters, the support of optional features can be queried with methods like `Connection::apply_edit_support`.
+- **Compatibility**: Capability handling is also done internally. This means that the user of this library does not have to worry about checking if a client supports a certain feature or not. If it matters, the support of optional features can be queried with methods like `Connection::apply_edit_support`.
 
-- **Error Handling**: Almost all protocol related errors are proccessed internally. Therefore the api is very easy to use and does not require the user to implement their own error handling.
+- **Error Handling**: Almost all protocol related errors are processed internally. Therefore, the API is very easy to use and does not require the user to implement their own error handling.
 
 ## Example
 
-```rust
+```rust,no_run
 use sync_lsp::{
     Transport,
     TypeProvider,
