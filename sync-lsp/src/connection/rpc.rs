@@ -63,6 +63,15 @@ impl<T: TypeProvider> RpcResolver for Server<T> {
             .or(self.text_document.resolve(method))
             .or(self.workspace.resolve(method))
     }
+
+    fn idle(&mut self) {
+        let Some(callback) = self.idle else { return };
+        if !self.connection.running || self.connection.transport.waiting() { return }
+
+        self.connection.idle = true;
+        callback(self);
+        self.connection.idle = false;
+    }
 }
 
 impl<T: TypeProvider> RpcConnection for Connection<T> {

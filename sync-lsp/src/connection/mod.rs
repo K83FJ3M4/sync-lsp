@@ -57,6 +57,7 @@ pub struct Server<T: TypeProvider> {
     process_id: Option<u32>,
     root_uri: Option<String>,
     initialization_options: Option<T::InitializeOptions>,
+    idle: Option<fn(&mut Server<T>)>,
     
     lifecycle: LifecycleService<T>,
     pub(crate) window: WindowService<T>,
@@ -96,6 +97,8 @@ pub struct Connection<T: TypeProvider> {
     current_request: Option<MessageID>,
     cancelled_requests: HashSet<MessageID>,
     initialized: bool,
+    running: bool,
+    idle: bool,
     exited: bool,
     last_request: u64,
     pub(crate) capabilities: ClientCapabilities,
@@ -113,6 +116,7 @@ impl<T: TypeProvider> Server<T> {
             process_id: None,
             root_uri: None,
             initialization_options: None,
+            idle: None,
             lifecycle: Default::default(),
             window: Default::default(),
             text_document: Default::default(),
@@ -140,6 +144,50 @@ impl<T: TypeProvider> Server<T> {
         (&mut self.connection, &mut self.state)
     }
 
+    /// Sets the callback that will be called once all received messages have been handled.
+    /// It is only called between the `initialized` notification and the shutdown request.
+    /// 
+    /// This can be used for expensive work no request is waiting for, like publishing diagnostics.
+    /// Changes to documents should still be applied in [`Server::on_change`], since
+    /// other requests may depend on them.
+    /// 
+    /// New messages have to wait for this callback. Therefore, longer tasks should be
+    /// stopped if [`Connection::cancelled`] returns `true`. The callback will be called again
+    /// after these messages have been handled.
+    /// 
+    /// # Argument
+    /// * `callback` - A callback which is called with the server instance.
+    /// 
+    /// # Example
+    /// ```no_run
+    /// use sync_lsp::{Transport, TypeProvider, Server};
+    /// 
+    /// struct MyServerState {
+    ///     changed: bool
+    /// }
+    /// 
+    /// #[sync_lsp::type_provider]
+    /// impl TypeProvider for MyServerState {}
+    /// 
+    /// fn main() {
+    ///     let transport = Transport::stdio();
+    ///     let mut server = Server::new(MyServerState { changed: false }, transport);
+    /// 
+    ///     server.on_open(Some(|server, _| server.changed = true));
+    ///     server.on_idle(Some(|server| {
+    ///         while server.changed && !server.connection.cancelled() {
+    ///             // Do a part of the expensive work here
+    ///             server.changed = false;
+    ///         }
+    ///     }));
+    /// 
+    ///     server.serve().unwrap();
+    /// }
+    /// ```
+    pub fn on_idle(&mut self, callback: Option<fn(&mut Server<T>)>) {
+        self.idle = callback;
+    }
+
     /// Starts the server. This will block the current thread.
     /// Until there is either an error or the client sends an exit notification.
     /// An error is also returned if the client exits without a prior shutdown request
@@ -160,6 +208,8 @@ impl<T: TypeProvider> Connection<T> {
             current_request: None,
             cancelled_requests: HashSet::new(),
             initialized: false,
+            running: false,
+            idle: false,
             exited: false,
             last_request: 0,
             capabilities: ClientCapabilities::default(),
@@ -194,6 +244,8 @@ impl<T: TypeProvider> Connection<T> {
     /// a error with code [`ErrorCode::RequestCancelled`] will be returned to the client,
     /// regardless of what the request handler returns.
     /// 
+    /// Inside of [`Server::on_idle`] this returns `true` as soon as a new message is waiting.
+    /// 
     /// # Example
     /// ```
     /// use sync_lsp::{Transport, TypeProvider, Server, text_document::completion::CompletionList};
@@ -227,6 +279,8 @@ impl<T: TypeProvider> Connection<T> {
     /// }
     /// ```
     pub fn cancelled(&mut self) -> bool {
+        if self.idle { return self.transport.waiting() }
+
         let Some(id) = self.current_request.clone() else { return false; };
         while let Some(params) = self.peek_notification::<CancelParams>("$/cancelRequest") {
             self.cancelled_requests.insert(params.id);

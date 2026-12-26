@@ -79,12 +79,14 @@ fn initialize(server: &mut Server<impl TypeProvider>, params: InitializeParams) 
 fn initialized(server: &mut Server<impl TypeProvider>) {
     server.lifecycle.initialized = Initialized(initialized_error);
     server.lifecycle.shutdown = Shutdown(shutdown);
+    server.connection.running = true;
     server.workspace.did_change_watched_files.register_pending(&mut server.connection);
 }
 
 fn shutdown(server: &mut Server<impl TypeProvider>) {
     server.lifecycle.shutdown = Shutdown(shutdown_error);
     server.lifecycle.exit = Exit(exit);
+    server.connection.running = false;
 }
 
 fn cancel(server: &mut Server<impl TypeProvider>, params: CancelParams) {

@@ -15,6 +15,7 @@ pub(crate) trait RpcResolver: Sized + 'static {
 
     fn connection(&mut self) -> &mut Self::Connection;
     fn resolve(&self, method: &str) -> Option<Callback<Self>>;
+    fn idle(&mut self);
 }
 
 pub(crate) trait RpcConnection: Sized + 'static {
@@ -103,11 +104,11 @@ impl<T: RpcResolver> Callback<T> {
 
 #[allow(non_snake_case)]
 pub(super) mod RpcConnectionImpl {
-    use log::{error, set_boxed_logger, set_max_level, LevelFilter};
+    use log::{error, set_boxed_logger, set_max_level, Level, LevelFilter};
     use serde::de::DeserializeOwned;
     use serde_json::{Value, from_slice, to_string, to_value, from_value};
     use std::io::Error;
-    use std::sync::mpsc::channel;
+    use std::sync::mpsc::{channel, Receiver};
     use serde::Serialize;
     use crate::connection::jsonrpc::message::{Message, MessageID, Version, Error as RpcError};
 
@@ -132,16 +133,26 @@ pub(super) mod RpcConnectionImpl {
 
         while let Some(message) = recv(server.connection()) {
             handle(&mut server, message);
-            while let Ok((level, message)) = receiver.try_recv() {
-                server.connection().log(level, message);
-            }
+            send_logs(server.connection(), &receiver);
             if server.connection().exited() { break }
+
+            server.idle();
+            if let Some(error) = server.connection().take_error() {
+                error!("Failed to process the idle callback: {}", error.message);
+            }
+            send_logs(server.connection(), &receiver);
         }
 
         if let Some(error) = server.connection().transport().error().take() {
             return Err(error);
         } else {
             Ok(())
+        }
+    }
+
+    fn send_logs(connection: &mut impl RpcConnection, receiver: &Receiver<(Level, String)>) {
+        while let Ok((level, message)) = receiver.try_recv() {
+            connection.log(level, message);
         }
     }
 

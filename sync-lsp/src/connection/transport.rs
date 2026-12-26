@@ -135,6 +135,11 @@ impl Transport {
         }
     }
 
+    pub(crate) fn waiting(&mut self) -> bool {
+        if self.pending.is_empty() { self.peek(); }
+        self.error.is_some() || !self.pending.is_empty()
+    }
+
     /// Returns the next message that hasn't been peeked yet, without waiting for it.
     /// It will still be returned by [`Transport::recv`] later on.
     pub(crate) fn peek(&mut self) -> Option<&[u8]> {
