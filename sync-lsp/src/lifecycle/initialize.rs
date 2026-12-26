@@ -7,6 +7,7 @@ use crate::text_document::code_lens::CodeLensOptions;
 use crate::text_document::completion::CompletionOptions;
 use crate::text_document::document_link::DocumentLinkOptions;
 use crate::text_document::on_type_formatting::DocumentOnTypeFormattingOptions;
+use crate::text_document::semantic_tokens::SemanticTokensOptions;
 use crate::text_document::signature_help::SignatureHelpOptions;
 use crate::workspace::WorkspaceClientCapabilities;
 use crate::workspace::execute_command::ExecuteCommandOptions;
@@ -67,6 +68,8 @@ pub(crate) struct ServerCapabilities {
     pub document_link_provider: Option<DocumentLinkOptions>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub execute_command_provider: Option<ExecuteCommandOptions>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub semantic_tokens_provider: Option<SemanticTokensOptions>,
 }
 #[derive(Deserialize, Debug, Default)]
 #[serde(rename_all = "camelCase", default)]

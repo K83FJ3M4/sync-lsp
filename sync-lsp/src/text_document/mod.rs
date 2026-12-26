@@ -18,6 +18,10 @@ use self::publish_diagnostics::PublishDiagnostics;
 use self::range_formatting::RangeFormattingOptions;
 use self::references::ReferenceOptions;
 use self::rename::RenameOptions;
+use self::semantic_tokens::{
+    SemanticTokensCapabilities, SemanticTokensDeltaOptions, SemanticTokensOptions,
+    SemanticTokensRangeOptions, SemanticTokensRefresh
+};
 use self::signature_help::SignatureHelpOptions;
 use self::{
     did_open::DidOpenOptions,
@@ -51,6 +55,7 @@ pub mod code_action;
 pub mod code_lens;
 pub mod document_link;
 pub mod rename;
+pub mod semantic_tokens;
 
 pub type DocumentUri = String;
 
@@ -82,6 +87,7 @@ pub struct TextDocumentIdentifer {
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct Position {
     pub line: i32,
+    /// The offset in UTF-16 code units, which is different from the byte offset if the line contains non-ASCII characters.
     pub character: i32,
 }
 
@@ -114,7 +120,8 @@ pub(super) struct TextDocumentClientCapabilities {
     pub(super) code_action: DynamicRegistration,
     pub(super) code_lens: DynamicRegistration,
     pub(super) document_link: DynamicRegistration,
-    pub(super) rename: DynamicRegistration
+    pub(super) rename: DynamicRegistration,
+    pub(super) semantic_tokens: SemanticTokensCapabilities
 }
 
 #[derive(Deserialize, Default)]
@@ -151,7 +158,10 @@ pub(super) struct TextDocumentService<T: TypeProvider> {
     pub(super) resolve_code_lens: Endpoint<T, CodeLensResolveOptions>,
     pub(super) document_link: Endpoint<T, DocumentLinkOptions>,
     pub(super) resolve_document_link: Endpoint<T, DocumentLinkResolveOptions>,
-    pub(super) rename: Endpoint<T, RenameOptions>
+    pub(super) rename: Endpoint<T, RenameOptions>,
+    pub(super) semantic_tokens: Endpoint<T, SemanticTokensOptions>,
+    semantic_tokens_delta: Endpoint<T, SemanticTokensDeltaOptions>,
+    semantic_tokens_range: Endpoint<T, SemanticTokensRangeOptions>
 }
 
 #[repr(i32)]
@@ -200,6 +210,10 @@ impl<T: TypeProvider> TextDocumentService<T> {
             DocumentLinkOptions::METHOD => Some(self.document_link.callback()),
             DocumentLinkResolveOptions::METHOD => Some(self.resolve_document_link.callback()),
             RenameOptions::METHOD => Some(self.rename.callback()),
+            SemanticTokensOptions::FULL_METHOD => Some(self.semantic_tokens.callback()),
+            SemanticTokensDeltaOptions::METHOD => Some(self.semantic_tokens_delta.callback()),
+            SemanticTokensRangeOptions::METHOD => Some(self.semantic_tokens_range.callback()),
+            SemanticTokensRefresh::METHOD => Some(SemanticTokensRefresh::callback()),
             _ => None
         }
     }
@@ -231,7 +245,10 @@ impl<T: TypeProvider> Default for TextDocumentService<T> {
             resolve_code_lens: Endpoint::new(),
             document_link: Endpoint::new(),
             resolve_document_link: Endpoint::new(),
-            rename: Endpoint::new()
+            rename: Endpoint::new(),
+            semantic_tokens: Endpoint::new(),
+            semantic_tokens_delta: Endpoint::new(),
+            semantic_tokens_range: Endpoint::new()
         }
     }
 }

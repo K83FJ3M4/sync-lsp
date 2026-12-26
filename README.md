@@ -6,6 +6,7 @@
 [mit-url]: https://github.com/K83FJ3M4/sync-lsp/blob/main/LICENSE
 
 Sync Lsp is a synchronous [lsp](https://microsoft.github.io/language-server-protocol/) implementation for language servers.
+It implements version 3.0 of the protocol and semantic tokens, which were added in version 3.16.
 These are the main features of this library:
 
 - **Automation**: Sync Lsp handles registration and unregistration as well as capability negotiation by itself. On top of that, none of the lifecycle messages are exposed to users of this library.

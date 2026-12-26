@@ -5,6 +5,7 @@
 
 use serde::Deserialize;
 use crate::lifecycle::initialize::DynamicRegistration;
+use crate::text_document::semantic_tokens::SemanticTokensWorkspaceCapabilities;
 use crate::{connection::{Callback, Endpoint, EndpointOptions}, Server, TypeProvider};
 use self::{did_change_configuration::DidChangeConfigurationOptions, did_change_watched_files::DidChangeWatchedFilesOptions, symbol::SymbolOptions, execute_command::ExecuteCommandOptions, apply_edit::ApplyEdit};
 
@@ -20,7 +21,8 @@ pub(super) struct WorkspaceClientCapabilities {
     apply_edit: bool,
     did_change_watched_files: DynamicRegistration,
     symbol: DynamicRegistration,
-    execute_command: DynamicRegistration
+    execute_command: DynamicRegistration,
+    pub(super) semantic_tokens: SemanticTokensWorkspaceCapabilities
 }
 
 /// This struct contains all workspace endpoints, which are mainly used to resolve callbacks.

@@ -72,6 +72,7 @@ fn initialize(server: &mut Server<impl TypeProvider>, params: InitializeParams) 
             document_formatting_provider: server.text_document.formatting.announce(&server.connection.capabilities).is_some(),
             document_range_formatting_provider: server.text_document.range_formatting.announce(&server.connection.capabilities).is_some(),
             rename_provider: server.text_document.rename.announce(&server.connection.capabilities).is_some(),
+            semantic_tokens_provider: server.text_document.semantic_tokens.announce(&server.connection.capabilities),
         }
     }
 }

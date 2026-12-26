@@ -65,11 +65,13 @@ pub(super) enum Message {
         jsonrpc: Version,
         id: MessageID,
         method: String,
+        #[serde(skip_serializing_if = "Value::is_null")]
         params: Value
     },
     Notification {
         jsonrpc: Version,
         method: String,
+        #[serde(skip_serializing_if = "Value::is_null")]
         params: Value
     },
     Response {

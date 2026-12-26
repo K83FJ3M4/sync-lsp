@@ -1,6 +1,6 @@
 [package]
 name = "sync-lsp"
-version = "0.2.0"
+version = "0.2.1"
 authors = ["Phillip Mendel"]
 edition = "2021"
 description = "A synchronous LSP library for servers"
