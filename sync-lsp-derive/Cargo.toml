@@ -8,7 +8,7 @@ readme = "README.md"
 repository = "https://github.com/K83FJ3M4/sync-lsp"
 license = "MIT"
 keywords = ["lsp", "language-server"]
-categories = ["development-tools", "editor-plugins", "language-tools"]
+categories = ["development-tools", "text-editors"]
 
 [lib]
 proc-macro = true
