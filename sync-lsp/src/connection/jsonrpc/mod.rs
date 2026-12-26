@@ -21,6 +21,8 @@ pub(crate) trait RpcConnection: Sized + 'static {
     fn transport(&mut self) -> &mut Transport;
     fn take_error(&mut self) -> Option<RpcError>;
     fn exited(&self) -> bool;
+    fn accepts(&self, method: &str) -> bool;
+    fn next_request(&mut self) -> u64;
     fn log(&mut self, level: Level, message: String);
     fn set_current_request(&mut self, id: Option<MessageID>);
 
@@ -166,7 +168,7 @@ pub(super) mod RpcConnectionImpl {
         
         let message = 'message: {
             
-            let id = MessageID::String(format!("{method}#{}", match to_string(&tag) {
+            let id = MessageID::String(format!("{method}#{}#{}", connection.next_request(), match to_string(&tag) {
                 Ok(tag) => tag,
                 Err(error) => break 'message format!("Failed to serialize tag for {method} request: {}", error)
             }));
@@ -227,12 +229,18 @@ pub(super) mod RpcConnectionImpl {
         }
     }
 
+    fn split_id(id: &str) -> Option<(&str, &str)> {
+        let (method, rest) = id.split_once('#')?;
+        let (_, tag) = rest.split_once('#')?;
+        Some((method, tag))
+    }
+
     fn handle_result(server: &mut impl RpcResolver, id: MessageID, result: Value) {
         let MessageID::String(id) = id else {
             return error!("Response without request: {id:?}")
         };
 
-        let Some((method, tag)) = id.split_once('#') else {
+        let Some((method, tag)) = split_id(&id) else {
             return error!("Failed to parse id: {}", id);
         };
 
@@ -261,7 +269,7 @@ pub(super) mod RpcConnectionImpl {
             return error!("Response without request: {id:?}")
         };
 
-        let Some((method, tag)) = id.split_once('#') else {
+        let Some((method, tag)) = split_id(&id) else {
             return error!("Failed to parse id: {}", id);
         };
 
@@ -286,6 +294,7 @@ pub(super) mod RpcConnectionImpl {
     }
 
     fn handle_notification(server: &mut impl RpcResolver, method: String, params: Value) {
+        if !server.connection().accepts(&method) { return }
 
         let Some(handler) = server.resolve(method.as_str()) else {
             return error!("Method not found: {method}")
@@ -308,6 +317,19 @@ pub(super) mod RpcConnectionImpl {
     }
 
     fn handle_request(server: &mut impl RpcResolver, method: String, id: MessageID, params: Value) {
+        if !server.connection().accepts(&method) {
+            send(server.connection(), Message::Error {
+                jsonrpc: Version::Current,
+                id,
+                error: RpcError {
+                    code: ErrorCode::ServerNotInitialized,
+                    message: format!("{method} was requested before initialization"),
+                }
+            });
+
+            return
+        }
+
         let Some(handler) = server.resolve(method.as_str()) else {
             send(server.connection(), Message::Error {
                 jsonrpc: Version::Current,

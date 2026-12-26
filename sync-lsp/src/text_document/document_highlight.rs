@@ -23,6 +23,7 @@ pub struct DocumentHighlight  {
     /// The range to highlight.
     pub range: Range,
     /// The kind of highlight, defaults to [`DocumentHighlightKind::Text`]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub kind: Option<DocumentHighlightKind>
 }
 

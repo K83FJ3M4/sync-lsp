@@ -311,7 +311,10 @@ fn get_variant_patterns<'a>(segment: Option<PathSegment>, variants: impl Iterato
                     }));
                 }
                 
-                if elems.len() == 1 && cast_unit {
+                if cast_unit && is_no_arguments(unnamed) {
+                    elems.clear();
+                    elems.push(Pat::Verbatim(no_arguments().into_token_stream()));
+                } else if elems.len() == 1 && cast_unit {
                     let mut puncutated = Punctuated::new();
                     puncutated.push(elems.pop().unwrap().into_value());
                     elems.push(Pat::Slice(PatSlice {
@@ -356,16 +359,22 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
             });
         }
 
-        //Deserialisation will fail if the client omits arguments for a command with no arguments
-        if let Fields::Unit = fields {
+        if fields.is_empty() {
+            let mut unnamed = Punctuated::new();
+            unnamed.push(Field {
+                attrs: Vec::new(),
+                vis: Visibility::Inherited,
+                mutability: FieldMutability::None,
+                ident: None,
+                colon_token: None,
+                ty: no_arguments()
+            });
             fields = Fields::Unnamed(FieldsUnnamed {
                 paren_token: Paren::default(),
-                unnamed: Punctuated::new()
+                unnamed
             });
-        }
-
-        //Cast commands with a single argument to an array
-        if fields.len() == 1 {
+        } else if fields.len() == 1 {
+            //Cast commands with a single argument to an array
             if let Fields::Unnamed(unnamed) = &mut fields {
                 let first = unnamed.unnamed.pop().unwrap().into_value();
                 unnamed.unnamed.push(Field {
@@ -400,6 +409,14 @@ fn get_argument_variants<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec
             discriminant: None
         }
     }).collect()
+}
+
+fn no_arguments() -> Type {
+    Type::Verbatim(quote!(sync_lsp::workspace::execute_command::NoArguments))
+}
+
+fn is_no_arguments(fields: &FieldsUnnamed) -> bool {
+    matches!(fields.unnamed.first(), Some(Field { ty: Type::Verbatim(_), .. }))
 }
 
 fn get_commands<'a>(variants: impl Iterator<Item = &'a Variant>) -> Vec<String> {

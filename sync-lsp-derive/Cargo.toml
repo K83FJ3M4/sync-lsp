@@ -1,6 +1,6 @@
 [package]
 name = "sync-lsp-derive"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Macros for the sync-lsp crate"
 documentation = "https://docs.rs/sync-lsp-derive"

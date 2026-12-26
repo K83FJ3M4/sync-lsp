@@ -21,13 +21,24 @@ pub struct Diagnostic {
     /// A range in the document that contains the diagnostic message.
     pub range: Range,
     /// The severity of the diagnostic.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub severity: Option<DiagnosticSeverity>,
     /// A optional code to identify the diagnostic.
-    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<DiagnosticCode>,
     /// A string describing the source of this diagnostic.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
     /// A human-readable string describing the diagnostic.
     pub message: String,
+}
+
+/// The code of a diagnostic, which is either a number or a string.
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum DiagnosticCode {
+    Number(i64),
+    String(String)
 }
 
 /// The diagnostic severity.

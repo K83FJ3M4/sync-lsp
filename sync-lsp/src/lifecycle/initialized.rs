@@ -10,6 +10,6 @@ impl<T: TypeProvider> Initialized<T> {
     
     pub(crate) fn callback(&self) -> Callback<Server<T>> {
         let Initialized(callback) = *self;
-        Callback::notification(move |server, _: EmptyParams| callback(server))
+        Callback::notification(move |server, _: Option<EmptyParams>| callback(server))
     }
 }

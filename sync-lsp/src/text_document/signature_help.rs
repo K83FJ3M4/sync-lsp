@@ -21,12 +21,15 @@ pub(crate) struct SignatureHelpOptions {
 
 /// The signature of some item.
 #[derive(Serialize, Debug, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct SignatureHelp {
     /// One or more signatures.
     pub signatures: Vec<SignatureInformation>,
     /// The index of the active signature.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub active_signature: Option<u32>,
     /// The index of the active parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub active_parameter: Option<u32>
 }
 
@@ -36,6 +39,7 @@ pub struct SignatureInformation {
     /// A string representing the name of the item.
     pub label: String,
     /// Documentation of the item.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub documentation: Option<String>,
     /// The parameters of this signature.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -48,6 +52,7 @@ pub struct ParameterInformation {
     /// The label of this parameter.
     pub label: String,
     /// The markdown documentation of this parameter.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub documentation: Option<String>
 }
 

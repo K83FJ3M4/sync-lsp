@@ -74,6 +74,15 @@ impl<T: TypeProvider> RpcConnection for Connection<T> {
         self.exited
     }
 
+    fn accepts(&self, method: &str) -> bool {
+        self.initialized || matches!(method, "initialize" | "exit")
+    }
+
+    fn next_request(&mut self) -> u64 {
+        self.last_request = self.last_request.wrapping_add(1);
+        self.last_request
+    }
+
     fn log(&mut self, level: Level, message: String) {
         let r#type = match level {
             Level::Error => MessageType::Error,

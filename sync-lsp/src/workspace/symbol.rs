@@ -36,6 +36,7 @@ pub struct SymbolInformation {
     pub location: Location,
     /// A optional name of another symbol containing this one.
     /// For example the name of a class containing this symbol as a method.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub container_name: Option<String>
 }
 
