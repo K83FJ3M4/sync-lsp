@@ -14,6 +14,10 @@ pub(crate) trait EndpointOptions: Clone + Default + Serialize {
 
     fn default_callback<T: TypeProvider>() -> Callback<Server<T>>;
 
+    fn supported(_: &ClientCapabilities) -> bool {
+        true
+    }
+
     fn dynamic_registration(_: &ClientCapabilities) -> bool {
         false
     }
@@ -120,8 +124,14 @@ impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
         self.registration != Registration::Unregistered
     }
 
-    pub(super) fn announce(&mut self) -> Option<O> {
+    pub(super) fn announce(&mut self, capabilities: &ClientCapabilities) -> Option<O> {
         if self.registration != Registration::Static { return None }
+
+        if !O::supported(capabilities) {
+            self.registration = Registration::Unregistered;
+            Self::warn_unsupported();
+            return None
+        }
 
         if self.options.is_none() {
             self.registration = Registration::Unregistered;
@@ -203,6 +213,10 @@ impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
             return
         }
 
+        if !O::supported(&connection.capabilities) {
+            return Self::warn_unsupported()
+        }
+
         let Some(options) = self.register_options() else {
             return Self::warn_missing_options()
         };
@@ -222,6 +236,10 @@ impl<T: TypeProvider, O: EndpointOptions> Endpoint<T, O> {
                 self.registration = Registration::Unregistered;
             }
         }
+    }
+
+    fn warn_unsupported() {
+        warn!("The client doesn't support {}", O::METHOD);
     }
 
     fn warn_missing_options() {

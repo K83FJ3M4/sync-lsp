@@ -36,6 +36,10 @@ impl EndpointOptions for DidSaveOptions {
         Callback::notification(|_, _: DidSaveTextDocumentParams| ())
     }
 
+    fn supported(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.did_save
+    }
+
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
         capabilities.text_document.synchronization.dynamic_registration
     }
@@ -66,5 +70,15 @@ impl<T: TypeProvider> Server<T> {
 
     pub fn set_save_include_text(&mut self, value: bool) {
         self.text_document.did_save.set_options(&mut self.connection, DidSaveOptions { include_text: value });
+    }
+
+    /// Returns whether the client supports notifying the server that a [file is saved](self).
+    /// Otherwise, the callback set via [`Server::on_save`] is never called.
+    /// 
+    /// # Return
+    /// * `true` if the client supports it, `false` otherwise.
+
+    pub fn save_support(&self) -> bool {
+        self.connection.capabilities.text_document.synchronization.did_save
     }
 }

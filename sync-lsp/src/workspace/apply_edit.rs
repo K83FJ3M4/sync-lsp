@@ -45,13 +45,23 @@ impl<T: TypeProvider> Connection<T> {
     /// * `tag` - A tag of type [`TypeProvider::ApplyEditData`] preserved throughout the request.
     /// * `edit` - The workspace edit to apply.
     /// * `result` - A boolean indicating whether the request was sent.
+    ///     This is always `false` if the client doesn't [support it](Connection::apply_edit_support).
     
     pub fn apply_edit(&mut self, tag: T::ApplyEditData, edit: WorkspaceEdit) -> bool {
-        self.request(
+        self.apply_edit_support() && self.request(
             ApplyEdit::<T>::METHOD,
             tag,
             ApplyWorkspaceEditParams { edit }
         )
+    }
+
+    /// Returns whether the client supports [applying workspace edits](self).
+    /// 
+    /// # Return
+    /// * `true` if the client supports it, `false` otherwise.
+
+    pub fn apply_edit_support(&self) -> bool {
+        self.capabilities.workspace.apply_edit
     }
 }
 

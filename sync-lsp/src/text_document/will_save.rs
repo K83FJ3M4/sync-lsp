@@ -38,6 +38,10 @@ impl EndpointOptions for WillSaveOptions {
         Callback::notification(|_, _: WillSaveTextDocumentParams| ())
     }
 
+    fn supported(capabilities: &ClientCapabilities) -> bool {
+        capabilities.text_document.synchronization.will_save
+    }
+
     fn dynamic_registration(capabilities: &ClientCapabilities) -> bool {
         capabilities.text_document.synchronization.dynamic_registration
     }
@@ -57,5 +61,15 @@ impl<T: TypeProvider> Server<T> {
         self.text_document.will_save.set_callback(&mut self.connection, callback.map(|callback| Callback::notification(move |server, params: WillSaveTextDocumentParams| {
             callback(server, params.text_document, params.reason)
         })))
+    }
+
+    /// Returns whether the client supports notifying the server that a [document is about to be saved](self).
+    /// Otherwise, the callback set via [`Server::on_will_save`] is never called.
+    /// 
+    /// # Return
+    /// * `true` if the client supports it, `false` otherwise.
+
+    pub fn will_save_support(&self) -> bool {
+        self.connection.capabilities.text_document.synchronization.will_save
     }
 }

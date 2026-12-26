@@ -17,6 +17,7 @@ pub mod apply_edit;
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct WorkspaceClientCapabilities {
+    apply_edit: bool,
     did_change_watched_files: DynamicRegistration,
     symbol: DynamicRegistration,
     execute_command: DynamicRegistration

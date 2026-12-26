@@ -101,7 +101,7 @@ pub struct VersionedTextDocumentIdentifier {
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct TextDocumentClientCapabilities {
     pub(super) completion: CompletionCapabilities,
-    pub(super) synchronization: DynamicRegistration,
+    pub(super) synchronization: SynchronizationCapabilities,
     pub(super) hover: DynamicRegistration,
     pub(super) signature_help: DynamicRegistration,
     pub(super) references: DynamicRegistration,
@@ -115,6 +115,15 @@ pub(super) struct TextDocumentClientCapabilities {
     pub(super) code_lens: DynamicRegistration,
     pub(super) document_link: DynamicRegistration,
     pub(super) rename: DynamicRegistration
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct SynchronizationCapabilities {
+    dynamic_registration: bool,
+    will_save: bool,
+    will_save_wait_until: bool,
+    did_save: bool
 }
 
 pub(super) struct TextDocumentService<T: TypeProvider> {

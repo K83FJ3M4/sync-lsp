@@ -81,6 +81,15 @@ impl<T: TypeProvider> Server<T> {
             .collect();
         self.workspace.did_change_watched_files.set_options(&mut self.connection, DidChangeWatchedFilesOptions { watchers });
     }
+
+    /// Returns whether the client supports [watching files](self) set via [`Server::set_watched_files`].
+    /// 
+    /// # Return
+    /// * `true` if the client supports it, `false` otherwise.
+
+    pub fn watched_files_support(&self) -> bool {
+        self.connection.capabilities.workspace.did_change_watched_files.dynamic_registration
+    }
 }
 
 impl EndpointOptions for DidChangeWatchedFilesOptions {

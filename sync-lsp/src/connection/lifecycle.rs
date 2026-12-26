@@ -50,28 +50,28 @@ fn initialize(server: &mut Server<impl TypeProvider>, params: InitializeParams) 
         capabilities: ServerCapabilities {
             text_document_sync: Some(TextDocumentSyncOptions {
                 open_close,
-                change: server.text_document.did_change.announce()
+                change: server.text_document.did_change.announce(&server.connection.capabilities)
                     .map_or(TextDocumentSyncKind::None, |options| options.sync_kind),
-                will_save: server.text_document.will_save.announce().is_some(),
-                will_save_wait_until: server.text_document.will_save_wait_until.announce().is_some(),
-                save: server.text_document.did_save.announce()
+                will_save: server.text_document.will_save.announce(&server.connection.capabilities).is_some(),
+                will_save_wait_until: server.text_document.will_save_wait_until.announce(&server.connection.capabilities).is_some(),
+                save: server.text_document.did_save.announce(&server.connection.capabilities)
             }),
-            completion_provider: server.text_document.completion.announce(),
-            execute_command_provider: server.workspace.execute_command.announce(),
-            signature_help_provider: server.text_document.signature_help.announce(),
-            document_on_type_formatting_provider: server.text_document.on_type_formatting.announce(),
-            code_lens_provider: server.text_document.code_lens.announce(),
-            document_link_provider: server.text_document.document_link.announce(),
-            hover_provider: server.text_document.hover.announce().is_some(),
-            definition_provider: server.text_document.definition.announce().is_some(),
-            references_provider: server.text_document.references.announce().is_some(),
-            document_highlight_provider: server.text_document.document_highlight.announce().is_some(),
-            document_symbol_provider: server.text_document.document_symbol.announce().is_some(),
-            workspace_symbol_provider: server.workspace.symbol.announce().is_some(),
-            code_action_provider: server.text_document.code_action.announce().is_some(),
-            document_formatting_provider: server.text_document.formatting.announce().is_some(),
-            document_range_formatting_provider: server.text_document.range_formatting.announce().is_some(),
-            rename_provider: server.text_document.rename.announce().is_some(),
+            completion_provider: server.text_document.completion.announce(&server.connection.capabilities),
+            execute_command_provider: server.workspace.execute_command.announce(&server.connection.capabilities),
+            signature_help_provider: server.text_document.signature_help.announce(&server.connection.capabilities),
+            document_on_type_formatting_provider: server.text_document.on_type_formatting.announce(&server.connection.capabilities),
+            code_lens_provider: server.text_document.code_lens.announce(&server.connection.capabilities),
+            document_link_provider: server.text_document.document_link.announce(&server.connection.capabilities),
+            hover_provider: server.text_document.hover.announce(&server.connection.capabilities).is_some(),
+            definition_provider: server.text_document.definition.announce(&server.connection.capabilities).is_some(),
+            references_provider: server.text_document.references.announce(&server.connection.capabilities).is_some(),
+            document_highlight_provider: server.text_document.document_highlight.announce(&server.connection.capabilities).is_some(),
+            document_symbol_provider: server.text_document.document_symbol.announce(&server.connection.capabilities).is_some(),
+            workspace_symbol_provider: server.workspace.symbol.announce(&server.connection.capabilities).is_some(),
+            code_action_provider: server.text_document.code_action.announce(&server.connection.capabilities).is_some(),
+            document_formatting_provider: server.text_document.formatting.announce(&server.connection.capabilities).is_some(),
+            document_range_formatting_provider: server.text_document.range_formatting.announce(&server.connection.capabilities).is_some(),
+            rename_provider: server.text_document.rename.announce(&server.connection.capabilities).is_some(),
         }
     }
 }
